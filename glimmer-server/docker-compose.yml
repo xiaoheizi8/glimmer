@@ -1,0 +1,22 @@
+# 本地开发依赖：PG16 + pgvector（生产同构，选型文档 §3.6）
+# 用法：docker compose up -d
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: glimmer-pg
+    environment:
+      POSTGRES_DB: glimmer
+      POSTGRES_USER: glimmer
+      POSTGRES_PASSWORD: glimmer   # 仅本地；生产用云 PG 并走环境变量
+    ports:
+      - "5432:5432"
+    volumes:
+      - glimmer-pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U glimmer -d glimmer"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  glimmer-pg-data:

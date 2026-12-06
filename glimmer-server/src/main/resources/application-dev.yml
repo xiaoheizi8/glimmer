@@ -1,0 +1,23 @@
+# 本地开发：共享 PG 服务器上的独立数据库 glimmer；启动时幂等执行 db/schema.sql（表在 public）
+spring:
+  datasource:
+    url: jdbc:postgresql://${PG_HOST:127.0.0.1}/${PG_DB:glimmer}?connectTimeout=15&socketTimeout=120&tcpKeepAlive=true&stringtype=unspecified
+    username: ${PG_USER:postgres}
+    password: ${PG_PASSWORD:}
+  mail:
+    username: ${MAIL_USERNAME:spring_dev_ljw@163.com}
+    password: ${MAIL_PASSWORD:}
+  sql:
+    init:
+      mode: always                 # schema.sql 全脚本 IF NOT EXISTS，重复执行安全
+      continue-on-error: false
+
+logging:
+  level:
+    cn.yzfy.glimmerserver: DEBUG
+    org.springframework.ai: INFO
+
+glimmer:
+  crypto:
+    # 仅限本地调试的固定弱密钥；生产由环境变量注入真实密钥
+    aes-key: ${GLIMMER_AES_KEY:ZGV2LW9ubHktMzItYnl0ZXMta2V5LWRvLW5vdC11c2U=}

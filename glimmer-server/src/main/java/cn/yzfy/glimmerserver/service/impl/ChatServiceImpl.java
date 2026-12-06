@@ -1,0 +1,129 @@
+package cn.yzfy.glimmerserver.service.impl;
+
+import cn.yzfy.glimmerserver.common.exception.BizException;
+import cn.yzfy.glimmerserver.common.exception.ErrorCode;
+import cn.yzfy.glimmerserver.config.GlimmerProperties;
+import cn.yzfy.glimmerserver.dto.ChatSendDTO;
+import cn.yzfy.glimmerserver.entity.Conversation;
+import cn.yzfy.glimmerserver.entity.Message;
+import cn.yzfy.glimmerserver.infra.llm.LlmChatRequest;
+import cn.yzfy.glimmerserver.infra.llm.LlmGateway;
+import cn.yzfy.glimmerserver.infra.llm.LlmMessage;
+import cn.yzfy.glimmerserver.service.ChatService;
+import cn.yzfy.glimmerserver.service.ConversationService;
+import cn.yzfy.glimmerserver.service.ContentModerationService;
+import cn.yzfy.glimmerserver.service.MemoryRecallService;
+import cn.yzfy.glimmerserver.service.PersonaService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class ChatServiceImpl implements ChatService {
+
+    private final ConversationService conversationService;
+    private final PersonaService personaService;
+    private final MemoryRecallService memoryRecallService;
+    private final ContentModerationService moderationService;
+    private final LlmGateway llmGateway;
+    private final GlimmerProperties props;
+
+    @Override
+    public void streamChat(Long userId, ChatSendDTO dto, ChatStreamSink sink) {
+        long start = System.nanoTime();
+        Conversation conv = conversationService.ensureConversation(
+                userId, dto.getConversationId(), dto.getContent(), "chat");
+
+        // 1) 用户消息落库（密文 + 幂等）
+        Message userMsg = conversationService.appendUserMessage(
+                conv, dto.getContent(), dto.getClientMsgId(), "text");
+        sink.meta(conv.getId(), userMsg.getId());
+
+        // 2) 输入审核
+        if (!moderationService.passInput(dto.getContent())) {
+            sink.fail(BizException.of(ErrorCode.MODERATION_REJECTED));
+            return;
+        }
+
+        // 3) 记忆召回（M1 noop，M2 起有真数据）
+        List<String> memories = memoryRecallService.recall(
+                userId, dto.getContent(), props.getMemory().getTopK());
+        if (!memories.isEmpty()) {
+            sink.memoryRef(memories);
+        }
+
+        // 4) 组装 prompt：system(persona+记忆) + 历史窗口（当前输入已在库中）
+        List<LlmMessage> msgs = new ArrayList<>();
+        msgs.add(LlmMessage.system(buildSystemPrompt(conv.getPersonaCode(), memories)));
+        for (ConversationService.PlainMessage pm :
+                conversationService.decryptedContext(conv.getId(), props.getChat().getHistoryWindow())) {
+            msgs.add(new LlmMessage(pm.role(), pm.content()));
+        }
+
+        String routeReason = dto.getContent().length() <= props.getRouting().getChitchatMaxChars()
+                ? "chitchat" : "default";
+        LlmChatRequest req = new LlmChatRequest(null, null, msgs, routeReason, userId, conv.getId());
+
+        // 5) 流式推理 -> 透传 SSE；结束后助手消息落库
+        StringBuilder acc = new StringBuilder();
+        AtomicInteger pt = new AtomicInteger();
+        AtomicInteger ct = new AtomicInteger();
+        AtomicReference<String> usedModel = new AtomicReference<>();
+        try {
+            llmGateway.streamChat(req)
+                    .doOnNext(c -> {
+                        if (c.last()) {
+                            if (c.promptTokens() != null) pt.set(c.promptTokens());
+                            if (c.completionTokens() != null) ct.set(c.completionTokens());
+                            if (c.model() != null && !c.model().isEmpty()) usedModel.set(c.model());
+                        } else if (c.delta() != null && !c.delta().isEmpty()) {
+                            acc.append(c.delta());
+                            sink.delta(c.delta());
+                        }
+                    })
+                    .blockLast(Duration.ofSeconds(props.getChat().getSseTimeoutSeconds()));
+        } catch (BizException e) {
+            sink.fail(e);
+            return;
+        } catch (Exception e) {
+            log.warn("chat stream aborted: {}", e.toString());
+            sink.fail(BizException.of(ErrorCode.LLM_UNAVAILABLE));
+            return;
+        }
+        if (acc.isEmpty()) {
+            sink.fail(BizException.of(ErrorCode.LLM_UNAVAILABLE));
+            return;
+        }
+
+        Map<String, Object> meta = new HashMap<>();
+        meta.put("route", routeReason);
+        meta.put("promptTokens", pt.get());
+        meta.put("completionTokens", ct.get());
+        Message assistant = conversationService.appendAssistantMessage(conv, acc.toString(), meta, "text");
+
+        sink.done(new ChatStreamSink.DoneInfo(conv.getId(), assistant.getId(),
+                usedModel.get() != null ? usedModel.get() : props.getChat().getDefaultModel(),
+                pt.get(), ct.get(), (System.nanoTime() - start) / 1_000_000));
+    }
+
+    private String buildSystemPrompt(String personaCode, List<String> memories) {
+        StringBuilder sb = new StringBuilder(personaService.getSystemPrompt(personaCode));
+        if (memories != null && !memories.isEmpty()) {
+            sb.append("\n\n关于这位用户的长期记忆（自然地体现，不要逐条复述）：\n");
+            for (String m : memories) {
+                sb.append("◈ ").append(m).append('\n');
+            }
+        }
+        return sb.toString();
+    }
+}

@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0D1B2A">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="微光 · AI 情感陪伴 App — H5 高保真原型（Android 首发）">
+<title>微光 · H5 原型</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23FFB86B'/%3E%3Cstop offset='1' stop-color='%23E8711B'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='6' y='6' width='88' height='88' rx='22' fill='url(%23g)' stroke='%230D1B2A' stroke-width='4'/%3E%3Cpath d='M50 26 C52 40 60 48 74 50 C60 52 52 60 50 74 C48 60 40 52 26 50 C40 48 48 40 50 26 Z' fill='%23FFF7EC'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#0D1B2A;          /* 星空黑 */
+  --bg-deep:#0A1520;
+  --accent:#FF9F43;      /* 微光橘 */
+  --accent-soft:#FFB86B;
+  --ink:#F0F0F0;         /* 星光白 */
+  --muted:rgba(240,240,240,.58);
+  --faint:rgba(240,240,240,.34);
+  --line:rgba(240,240,240,.09);
+  --bubble:rgba(255,255,255,.055);
+  --bubble-user:linear-gradient(135deg,rgba(255,159,67,.22),rgba(255,159,67,.10));
+  --glow:0 0 18px rgba(255,159,67,.35);
+  --safe-b:env(safe-area-inset-bottom,0px);
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{
+  font-family:-apple-system,"PingFang SC","HarmonyOS Sans SC","MiSans","Microsoft YaHei",system-ui,sans-serif;
+  background:radial-gradient(1200px 800px at 70% 10%, #0a1830 0%, #050b14 55%, #02050a 100%);
+  color:var(--ink);
+  display:flex;align-items:center;justify-content:center;
+  overflow:hidden;
+}
+/* ---------- 手机外框（桌面预览时出现；手机上全屏） ---------- */
+.stage{display:flex;align-items:center;gap:28px;padding:24px}
+.bezel{
+  background:linear-gradient(160deg,#232a34,#12161d);
+  padding:11px;border-radius:54px;
+  box-shadow:0 30px 80px rgba(0,0,0,.65), inset 0 1px 1px rgba(255,255,255,.12);
+}
+.phone{
+  position:relative;width:393px;height:820px;border-radius:44px;overflow:hidden;
+  background:var(--bg);
+}
+.aside{max-width:250px;opacity:.85}
+.aside .logo{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.aside .logo svg{width:44px;height:44px;border-radius:12px}
+.aside h1{font-size:20px;font-weight:600;letter-spacing:2px}
+.aside p{font-size:13px;line-height:1.9;color:var(--muted)}
+.aside .tag{display:inline-block;font-size:11px;color:var(--accent);border:1px solid rgba(255,159,67,.4);
+  border-radius:99px;padding:1px 9px;margin:10px 6px 0 0}
+@media (max-width:880px){
+  .stage{padding:0;gap:0}
+  .bezel{padding:0;border-radius:0;box-shadow:none;background:var(--bg)}
+  .phone{width:100vw;height:100vh;height:100dvh;border-radius:0}
+  .aside{display:none}
+}
+/* ---------- 应用骨架 ---------- */
+.app{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--bg);overflow:hidden}
+.app::before{ /* 静态星点氛围 */
+  content:"";position:absolute;inset:0;pointer-events:none;opacity:.5;
+  background-image:
+    radial-gradient(1.5px 1.5px at 12% 18%, rgba(240,240,240,.5) 45%, transparent 55%),
+    radial-gradient(1px 1px at 78% 9%,  rgba(240,240,240,.45) 45%, transparent 55%),
+    radial-gradient(1.5px 1.5px at 62% 26%, rgba(255,159,67,.4) 45%, transparent 55%),
+    radial-gradient(1px 1px at 30% 38%, rgba(240,240,240,.35) 45%, transparent 55%),
+    radial-gradient(1px 1px at 88% 46%, rgba(240,240,240,.4) 45%, transparent 55%),
+    radial-gradient(1.5px 1.5px at 8% 62%, rgba(240,240,240,.3) 45%, transparent 55%);
+}
+.statusbar{display:none;justify-content:space-between;align-items:center;
+  padding:10px 22px 2px;font-size:13px;font-weight:600;position:relative;z-index:5}
+@media (min-width:881px){.statusbar{display:flex}}
+.statusbar .icons{display:flex;gap:5px;align-items:center;font-size:11px;color:var(--muted)}
+.screen{position:relative;flex:1;display:none;flex-direction:column;min-height:0;z-index:1}
+.screen.active{display:flex;animation:fadeIn .35s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+/* ---------- 顶栏 ---------- */
+.header{display:flex;align-items:center;gap:10px;padding:14px 16px 10px;position:relative;z-index:2}
+.avatar{width:38px;height:38px;border-radius:12px;flex:none;overflow:hidden;box-shadow:var(--glow)}
+.avatar svg{display:block;width:100%;height:100%}
+.h-title{flex:1;min-width:0}
+.h-title b{font-size:16px;font-weight:600;letter-spacing:1px}
+.h-title .sub{font-size:11px;color:var(--muted);display:flex;align-items:center;gap:5px;margin-top:2px}
+.dot{width:6px;height:6px;border-radius:50%;background:#5EE6A0;box-shadow:0 0 6px #5EE6A0}
+.hbtn{width:44px;height:44px;border-radius:50%;border:none;background:transparent;color:var(--ink);
+  display:flex;align-items:center;justify-content:center;cursor:pointer}
+.hbtn:active{background:rgba(255,255,255,.06)}
+.hbtn svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+/* ---------- 对话 ---------- */
+.msgs{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
+  padding:4px 14px 14px;display:flex;flex-direction:column;gap:14px}
+.timechip{align-self:center;font-size:11px;color:var(--faint);background:rgba(255,255,255,.05);
+  padding:3px 12px;border-radius:99px}
+.msg{display:flex;gap:9px;max-width:88%;animation:msgIn .35s ease}
+@keyframes msgIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.msg .mini{width:30px;height:30px;border-radius:10px;flex:none;margin-top:2px;overflow:hidden}
+.msg .mini svg{width:100%;height:100%;display:block}
+.bubble{padding:11px 14px;border-radius:16px;font-size:14.5px;line-height:1.65;word-break:break-word}
+.msg.ai .bubble{background:var(--bubble);border:1px solid var(--line);border-top-left-radius:5px;color:var(--ink)}
+.msg.me{align-self:flex-end;flex-direction:row-reverse}
+.msg.me .bubble{background:var(--bubble-user);border:1px solid rgba(255,159,67,.28);border-top-right-radius:5px}
+.msg.me .mini{display:none}
+.bubble .photo{max-width:210px;width:100%;border-radius:12px;display:block;border:1px solid var(--line)}
+.bubble .cap{font-size:11px;color:var(--faint);margin-top:6px}
+.memref{margin-top:8px;font-size:11.5px;color:var(--accent-soft);background:rgba(255,159,67,.09);
+  border:1px dashed rgba(255,159,67,.35);border-radius:8px;padding:5px 9px;line-height:1.5}
+.typing{display:flex;align-items:center;gap:10px;padding:2px 0}
+.orb{width:26px;height:26px;border-radius:50%;
+  background:radial-gradient(circle at 40% 35%, #FFD9A8, var(--accent) 65%);
+  animation:breathe 2.2s ease-in-out infinite}
+@keyframes breathe{0%,100%{opacity:.35;transform:scale(.82);box-shadow:0 0 6px rgba(255,159,67,.25)}
+  50%{opacity:1;transform:scale(1.08);box-shadow:0 0 22px rgba(255,159,67,.6)}}
+.typing span{font-size:12px;color:var(--muted)}
+.caret{display:inline-block;width:2px;height:1em;background:var(--accent);margin-left:2px;
+  vertical-align:-2px;animation:blink 1s steps(2) infinite;border-radius:1px}
+@keyframes blink{50%{opacity:0}}
+/* 输入栏 */
+.composer{padding:10px 12px calc(10px + var(--safe-b));display:flex;align-items:center;gap:8px;
+  background:linear-gradient(to top, rgba(13,27,42,.95), rgba(13,27,42,.6) 70%, transparent);z-index:2}
+.cbtn{width:44px;height:44px;flex:none;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.05);
+  color:var(--ink);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:.2s}
+.cbtn:active{transform:scale(.92);background:rgba(255,159,67,.18)}
+.cbtn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.cinput{flex:1;min-width:0;height:44px;border-radius:22px;border:1px solid var(--line);
+  background:rgba(255,255,255,.05);color:var(--ink);font-size:14px;padding:0 16px;outline:none}
+.cinput::placeholder{color:var(--faint)}
+.cinput:focus{border-color:rgba(255,159,67,.45);box-shadow:0 0 0 2px rgba(255,159,67,.12)}
+.send{background:linear-gradient(135deg,var(--accent-soft),#E8711B);border:none;color:#1a1004;font-weight:700}
+/* ---------- 底部标签栏 ---------- */
+.tabbar{display:flex;align-items:stretch;padding:4px 8px calc(6px + var(--safe-b));
+  background:rgba(10,21,32,.92);border-top:1px solid var(--line);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.tab{flex:1;min-height:52px;border:none;background:none;color:var(--faint);cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:10.5px;
+  font-family:inherit;transition:color .25s;position:relative}
+.tab svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tab.on{color:var(--accent)}
+.tab.on::after{content:"";position:absolute;top:4px;width:16px;height:3px;border-radius:2px;
+  background:var(--accent);box-shadow:0 0 8px var(--accent)}
+/* ---------- 语音模式 ---------- */
+#screen-voice{background:radial-gradient(600px 500px at 50% 30%, #14273e 0%, var(--bg) 70%)}
+#stars{position:absolute;inset:0;width:100%;height:100%}
+.voice-ui{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;min-height:0;padding:26px 20px 18px}
+.v-role{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--muted)}
+.v-role .avatar{width:34px;height:34px}
+.v-status{margin-top:14px;font-size:12.5px;color:var(--accent-soft);letter-spacing:1px;min-height:18px;text-align:center}
+.v-log{flex:1;width:100%;max-width:340px;overflow-y:auto;margin:10px 0;display:flex;flex-direction:column;gap:12px}
+.v-line{font-size:14px;line-height:1.65;padding:9px 14px;border-radius:14px;max-width:92%;animation:msgIn .3s ease}
+.v-line.user{align-self:flex-end;background:var(--bubble-user);border:1px solid rgba(255,159,67,.25)}
+.v-line.ai{align-self:flex-start;background:rgba(255,255,255,.06);border:1px solid var(--line)}
+.v-line.sys{align-self:center;font-size:11.5px;color:var(--faint);background:none;border:1px dashed var(--line);padding:4px 12px;border-radius:99px}
+.wave{display:flex;align-items:center;justify-content:center;gap:4px;height:56px;width:100%;max-width:300px}
+.wave i{width:3px;height:6px;border-radius:3px;background:linear-gradient(to top,var(--accent),var(--accent-soft));opacity:.9}
+.mic-wrap{position:relative;margin-top:12px}
+.mic-btn{width:84px;height:84px;border-radius:50%;border:2px solid rgba(255,159,67,.6);cursor:pointer;
+  background:radial-gradient(circle at 40% 32%, #FFCE93, var(--accent) 60%, #D96A12 100%);
+  box-shadow:0 0 26px rgba(255,159,67,.45), inset 0 2px 6px rgba(255,255,255,.4);
+  display:flex;align-items:center;justify-content:center;transition:transform .15s}
+.mic-btn:active{transform:scale(.93)}
+.mic-btn svg{width:34px;height:34px;fill:#241202}
+.ring{position:absolute;inset:-12px;border-radius:50%;border:1.5px solid rgba(255,159,67,.5);opacity:0;pointer-events:none}
+.listening .ring{animation:ripple 1.6s ease-out infinite}
+.listening .ring.r2{animation-delay:.8s}
+@keyframes ripple{0%{opacity:.7;transform:scale(.8)}100%{opacity:0;transform:scale(1.35)}}
+.v-hint{margin-top:14px;font-size:11.5px;color:var(--faint);text-align:center;line-height:1.7}
+/* ---------- 记忆 ---------- */
+.mem-head{padding:16px 18px 4px}
+.mem-head h2{font-size:19px;font-weight:600;letter-spacing:1px}
+.mem-head p{font-size:12px;color:var(--muted);margin-top:5px;line-height:1.6}
+.mem-search{margin:12px 16px 4px;display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.05);
+  border:1px solid var(--line);border-radius:99px;padding:0 16px;height:42px}
+.mem-search svg{width:16px;height:16px;stroke:var(--faint);fill:none;stroke-width:2;flex:none}
+.mem-search input{flex:1;background:none;border:none;outline:none;color:var(--ink);font-size:13.5px;font-family:inherit}
+.mem-search input::placeholder{color:var(--faint)}
+.mem-list{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 16px calc(16px + var(--safe-b));
+  display:flex;flex-direction:column;gap:14px}
+.memcard{background:var(--bubble);border:1px solid var(--line);border-radius:16px;padding:14px;
+  display:flex;gap:12px;animation:msgIn .4s ease}
+.memcard img{width:74px;height:74px;border-radius:12px;object-fit:cover;flex:none;border:1px solid var(--line)}
+.memcard .noimg{width:74px;height:74px;border-radius:12px;flex:none;display:flex;align-items:center;justify-content:center;
+  background:rgba(255,159,67,.08);border:1px dashed rgba(255,159,67,.3);font-size:22px}
+.memcard .bd{flex:1;min-width:0}
+.memcard .meta{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.memcard .date{font-size:11px;color:var(--faint)}
+.chip{font-size:10px;color:var(--accent);border:1px solid rgba(255,159,67,.4);border-radius:99px;padding:1px 8px;white-space:nowrap}
+.memcard .txt{font-size:13px;line-height:1.6;color:var(--ink);margin-top:6px}
+.memcard .src{font-size:11px;color:var(--muted);margin-top:6px}
+/* ---------- 我的 ---------- */
+.me-scroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:16px 16px calc(16px + var(--safe-b))}
+.persona{background:linear-gradient(135deg,rgba(255,159,67,.16),rgba(255,255,255,.04));
+  border:1px solid rgba(255,159,67,.25);border-radius:18px;padding:16px;display:flex;gap:14px;align-items:center}
+.persona .avatar{width:54px;height:54px;border-radius:16px}
+.persona h3{font-size:17px;letter-spacing:1px}
+.persona p{font-size:11.5px;color:var(--muted);margin-top:4px;line-height:1.6}
+.persona .st{margin-left:auto;text-align:center;flex:none}
+.persona .st b{color:var(--accent);font-size:17px}
+.persona .st span{display:block;font-size:10px;color:var(--faint);margin-top:2px}
+.card{background:var(--bubble);border:1px solid var(--line);border-radius:16px;margin-top:14px;overflow:hidden}
+.card h4{font-size:12px;color:var(--muted);font-weight:500;padding:12px 16px 4px;letter-spacing:1px}
+.row{display:flex;align-items:center;gap:12px;padding:12px 16px;min-height:48px;border-top:1px solid var(--line)}
+.row:first-of-type{border-top:none}
+.row svg{width:19px;height:19px;stroke:var(--accent-soft);fill:none;stroke-width:1.8;flex:none;stroke-linecap:round;stroke-linejoin:round}
+.row .t{flex:1;font-size:14px}
+.row .d{font-size:11px;color:var(--faint);margin-top:2px}
+.row .val{font-size:12px;color:var(--muted);text-align:right}
+.chev{width:16px;height:16px;stroke:var(--faint)!important}
+.sw{width:46px;height:26px;border-radius:99px;background:rgba(255,255,255,.12);position:relative;cursor:pointer;transition:.25s;flex:none;border:none}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--ink);transition:.25s}
+.sw.on{background:var(--accent)}
+.sw.on::after{left:23px}
+.bills{padding:4px 16px 14px}
+.billrow{display:flex;justify-content:space-between;font-size:12.5px;padding:7px 0;border-bottom:1px dashed var(--line);color:var(--muted)}
+.billrow b{color:var(--ink);font-weight:600}
+.billrow.total{border-bottom:none;color:var(--accent-soft);font-weight:600}
+.metric{display:flex;gap:8px;padding:10px 12px 14px;flex-wrap:wrap}
+.metric .m{flex:1;min-width:74px;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:12px;
+  padding:9px 6px;text-align:center}
+.metric .m b{display:block;font-size:15px;color:var(--accent)}
+.metric .m span{font-size:10px;color:var(--faint);display:block;margin-top:3px;line-height:1.4}
+.ver{text-align:center;font-size:10.5px;color:var(--faint);margin-top:18px;line-height:1.8}
+/* ---------- 启动页 ---------- */
+#splash{position:absolute;inset:0;z-index:50;background:var(--bg);display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:18px;transition:opacity .8s ease}
+#splash.hide{opacity:0;pointer-events:none}
+#splash .slogo{width:92px;height:92px;border-radius:26px;overflow:hidden;box-shadow:0 0 46px rgba(255,159,67,.4);
+  animation:breathe 2.8s ease-in-out infinite}
+#splash .slogo svg{width:100%;height:100%}
+#splash h1{font-size:26px;font-weight:600;letter-spacing:10px;text-indent:10px}
+#splash p{font-size:12px;color:var(--muted);letter-spacing:2px}
+/* ---------- 弹层 / toast ---------- */
+.mask{position:absolute;inset:0;background:rgba(4,8,14,.55);z-index:40;opacity:0;pointer-events:none;transition:.25s;backdrop-filter:blur(2px)}
+.mask.show{opacity:1;pointer-events:auto}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:41;background:var(--bg-deep);border-top:1px solid var(--line);
+  border-radius:22px 22px 0 0;padding:14px 16px calc(16px + var(--safe-b));opacity:0;visibility:hidden;pointer-events:none;
+  transition:opacity .25s ease,visibility .25s}
+.sheet.show{opacity:1;visibility:visible;pointer-events:auto;animation:sheetUp .3s cubic-bezier(.3,.8,.3,1)}
+@keyframes sheetUp{from{transform:translateY(100%)}to{transform:none}}
+.sheet h5{font-size:13px;color:var(--muted);margin:6px 2px 12px;font-weight:500}
+.sheet .grip{width:38px;height:4px;border-radius:4px;background:rgba(255,255,255,.18);margin:0 auto 12px}
+.imggrid{display:flex;gap:12px}
+.imggrid .opt{width:96px;cursor:pointer;border-radius:12px;overflow:hidden;border:1px solid var(--line);position:relative}
+.imggrid .opt img{width:100%;height:96px;object-fit:cover;display:block}
+.imggrid .opt span{position:absolute;left:0;right:0;bottom:0;font-size:10px;text-align:center;
+  background:rgba(13,27,42,.75);padding:3px;color:var(--muted)}
+.sheet .act{display:flex;align-items:center;gap:10px;padding:13px 6px;font-size:14px;color:var(--ink);cursor:pointer;border-radius:10px}
+.sheet .act:active{background:rgba(255,255,255,.06)}
+.sheet .act svg{width:20px;height:20px;stroke:var(--accent-soft);fill:none;stroke-width:1.8}
+#toast{position:absolute;left:50%;bottom:120px;transform:translateX(-50%) translateY(8px);z-index:45;
+  background:rgba(10,21,32,.94);border:1px solid rgba(255,159,67,.35);color:var(--ink);font-size:12.5px;
+  padding:9px 18px;border-radius:99px;opacity:0;pointer-events:none;transition:.3s;white-space:nowrap;box-shadow:var(--glow)}
+#toast.show{opacity:1;transform:translateX(-50%)}
+/* 模拟键盘 */
+.kbd{position:absolute;left:0;right:0;bottom:0;height:238px;z-index:30;background:#0a121c;border-top:1px solid var(--line);
+  padding:10px 8px 24px;display:flex;flex-direction:column;gap:7px;opacity:0;visibility:hidden;pointer-events:none;
+  transition:opacity .22s ease,visibility .22s}
+.kbd.show{opacity:1;visibility:visible;pointer-events:auto;animation:kbdUp .28s ease}
+@keyframes kbdUp{from{transform:translateY(100%)}to{transform:none}}
+.kbd .krow{display:flex;gap:6px;justify-content:center}
+.key{flex:1;max-width:36px;height:40px;border-radius:8px;background:#1c2634;box-shadow:0 2px 0 #060b12;
+  display:flex;align-items:center;justify-content:center;font-size:15px;color:var(--ink);cursor:pointer;user-select:none}
+.key:active{background:var(--accent);color:#20150532}
+.key.wide{max-width:none;flex:4.5;font-size:11.5px;color:var(--muted)}
+.key.fn{max-width:64px;flex:2;font-size:12px;color:var(--accent-soft);background:#141d29}
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="bezel">
+    <div class="phone" id="phone">
+      <div class="app" id="app">
+
+        <!-- 状态栏（仅桌面外框模拟） -->
+        <div class="statusbar"><span id="clock">23:41</span>
+          <span class="icons">◕ ▮▮▮ ⌁ 🔋78%</span></div>
+
+        <!-- ============ 对话 ============ -->
+        <section class="screen active" id="screen-chat">
+          <header class="header">
+            <div class="avatar" id="hu-avatar"></div>
+            <div class="h-title"><b>顾文</b>
+              <div class="sub"><span class="dot"></span>在线 · 记得你说过的每件事</div></div>
+            <button class="hbtn" title="搜索" onclick="toast('原型内暂以「记忆」页承担检索')"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
+            <button class="hbtn" title="更多" onclick="openSheet('menuSheet')"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+          </header>
+          <div class="msgs" id="msgs"></div>
+          <div class="composer">
+            <button class="cbtn" onclick="openSheet('imgSheet')" title="图片"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m3 17 5-4 4 3 4-3 5 4"/></svg></button>
+            <input class="cinput" id="input" placeholder="说点什么，我在听……" autocomplete="off" onfocus="showKbd()">
+            <button class="cbtn" onclick="goto('voice');toast('已进入全双工语音模式')" title="语音"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+            <button class="cbtn send" onclick="sendCurrent()" title="发送"><svg viewBox="0 0 24 24" style="stroke:#241202"><path d="M4 12l16-8-6 8 6 8-16-8z" fill="#241202" stroke="none"/></svg></button>
+          </div>
+        </section>
+
+        <!-- ============ 语音 ============ -->
+        <section class="screen" id="screen-voice">
+          <canvas id="stars"></canvas>
+          <div class="voice-ui" id="voiceUi">
+            <div class="v-role"><div class="avatar" id="vu-avatar"></div><span>顾文 · 语音陪伴中</span></div>
+            <div class="v-status" id="vStatus">轻触麦克风开始通话</div>
+            <div class="v-log" id="vLog"></div>
+            <div class="wave" id="wave"></div>
+            <div class="mic-wrap" id="micWrap">
+              <div class="ring"></div><div class="ring r2"></div>
+              <button class="mic-btn" onclick="micTap()" title="麦克风"><svg viewBox="0 0 24 24"><path d="M12 2a3.5 3.5 0 0 1 3.5 3.5v5a3.5 3.5 0 0 1-7 0v-5A3.5 3.5 0 0 1 12 2zM5 10.5A7 7 0 0 0 12 17.5a7 7 0 0 0 7-7M12 17.5V21m-3.5 0h7" fill="none" stroke="#241202" stroke-width="1.9" stroke-linecap="round"/></svg></button>
+            </div>
+            <div class="v-hint" id="vHint">端侧离线 ASR · 零 API 成本<br>顾文说话时随时开口或点击屏幕即可打断（全双工）</div>
+          </div>
+        </section>
+
+        <!-- ============ 记忆 ============ -->
+        <section class="screen" id="screen-memory">
+          <div class="mem-head">
+            <h2>记忆星轨</h2>
+            <p>Qwen3-VL-Embedding 跨模态检索 · 你发过的照片与说过的话，都沉淀在这里</p>
+          </div>
+          <div class="mem-search">
+            <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" fill="none"/><path d="m20 20-3.5-3.5"/></svg>
+            <input id="memQ" placeholder="搜索记忆：煤球 / 路灯 / 述职……" oninput="filterMem()">
+          </div>
+          <div class="mem-list" id="memList"></div>
+        </section>
+
+        <!-- ============ 我的 ============ -->
+        <section class="screen" id="screen-me">
+          <div class="me-scroll">
+            <div class="persona">
+              <div class="avatar" id="pf-avatar"></div>
+              <div><h3>顾文 <span class="chip">当前角色</span></h3>
+                <p>温和 · 包容 · 细腻<br>会主动提起你讲过的细节</p></div>
+              <div class="st"><b>42</b><span>连续陪伴<br>天</span></div>
+            </div>
+
+            <div class="card">
+              <h4>体验设置（P1 预览）</h4>
+              <div class="row"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9"/><path d="M12 8v4l3 2"/></svg>
+                <div class="t">情绪感知<div class="d">按语调与文本情绪调整回复风格</div></div><button class="sw on" onclick="toggleSw(this)"></button></div>
+              <div class="row"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 3v5h-5"/></svg>
+                <div class="t">主动关怀推送<div class="d">依据活跃规律，深夜适时问候</div></div><button class="sw on" onclick="toggleSw(this)"></button></div>
+              <div class="row"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+                <div class="t">专属音色（P2）<div class="d">Qwen-Audio-3.1-TTS-Flash · 云流式</div></div><span class="val">温润男声 ›</span></div>
+            </div>
+
+            <div class="card">
+              <h4>性能目标（非功能需求）</h4>
+              <div class="metric">
+                <div class="m"><b>≤800ms</b><span>文本首 Token</span></div>
+                <div class="m"><b>≤1s</b><span>语音端到端</span></div>
+                <div class="m"><b>≤3s</b><span>图片理解</span></div>
+                <div class="m"><b>≤2s</b><span>冷启动</span></div>
+                <div class="m"><b>≤150M</b><span>内存峰值</span></div>
+                <div class="m"><b>99.5%</b><span>服务可用性</span></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <h4>本月陪伴账单（重度单人测试 · API 成本模拟）</h4>
+              <div class="bills">
+                <div class="billrow"><span>文本与多模态 · Qwen3.5</span><b>≈ 11.28 元</b></div>
+                <div class="billrow"><span>语音合成 TTS · 流式</span><b>≈ 2.40 元</b></div>
+                <div class="billrow"><span>语音识别 ASR · 端侧 Vosk</span><b>0 元</b></div>
+                <div class="billrow"><span>向量检索 · Qwen3-VL-Embedding</span><b>≈ 1.16 元</b></div>
+                <div class="billrow total"><span>合计（另服务器 2C4G ≈ 30–50 元）</span><span>≈ 15 元 / 月</span></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <h4>隐私与安全</h4>
+              <div class="row"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3z"/><path d="m9 12 2 2 4-4"/></svg>
+                <div class="t">对话数据加密存储</div><span class="val">AES-256</span><svg class="chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></div>
+              <div class="row"><svg viewBox="0 0 24 24"><path d="M4 4h16v12H4z"/><path d="M8 20h8M12 16v4"/></svg>
+                <div class="t">原始音频不落盘</div><span class="val">端侧处理</span><svg class="chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></div>
+              <div class="row"><svg viewBox="0 0 24 24"><path d="M17 8a5 5 0 1 0-9.6 2M7 16a5 5 0 1 0 9.6-2"/><path d="m3 13 4 3-3 4M21 11l-4-3 3-4"/></svg>
+                <div class="t">断网本地缓存</div><span class="val">最近 20 轮</span><svg class="chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></div>
+            </div>
+
+            <div class="ver">微光 v0.9 原型 · Android 8.0+（API 26）<br>「在每一个无人的深夜，做你唯一的微光」</div>
+          </div>
+        </section>
+
+        <!-- ============ 底部标签栏 ============ -->
+        <nav class="tabbar" id="tabbar">
+          <button class="tab on" data-tab="chat" onclick="goto('chat')">
+            <svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12z"/></svg>对话</button>
+          <button class="tab" data-tab="voice" onclick="goto('voice')">
+            <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>语音</button>
+          <button class="tab" data-tab="memory" onclick="goto('memory')">
+            <svg viewBox="0 0 24 24"><path d="M12 3a7 7 0 0 0-7 7c0 2 .8 3.4 2 4.6.7.7 1 1.3 1 2.4v.5h8v-.5c0-1.1.3-1.7 1-2.4 1.2-1.2 2-2.6 2-4.6a7 7 0 0 0-7-7z"/><path d="M9.5 20h5" stroke-dasharray="1.5 2"/></svg>记忆</button>
+          <button class="tab" data-tab="me" onclick="goto('me')">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>我的</button>
+        </nav>
+
+        <!-- 启动页 -->
+        <div id="splash">
+          <div class="slogo" id="sp-avatar"></div>
+          <h1>微光</h1>
+          <p>在每一个无人的深夜，做你唯一的微光</p>
+        </div>
+
+        <!-- 弹层 -->
+        <div class="mask" id="mask" onclick="closeSheets()"></div>
+        <div class="sheet" id="imgSheet">
+          <div class="grip"></div><h5>发送图片 · 多模态理解（Qwen3.5 视觉）</h5>
+          <div class="imggrid">
+            <div class="opt" onclick="sendPhoto('cat')"><img id="opt-cat" alt=""><span>煤球 · 窗台</span></div>
+            <div class="opt" onclick="sendPhoto('lamp')"><img id="opt-lamp" alt=""><span>深夜路灯</span></div>
+          </div>
+          <div class="act" onclick="closeSheets();toast('原型演示：拍照链路与相册一致')"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.4"/></svg>拍照</div>
+        </div>
+        <div class="sheet" id="menuSheet">
+          <div class="grip"></div>
+          <div class="act" onclick="closeSheets();resetChat()"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 3v5h-5"/></svg>重置本次对话（清屏）</div>
+          <div class="act" onclick="closeSheets();goto('memory')"><svg viewBox="0 0 24 24"><path d="M12 3a7 7 0 0 0-7 7c0 2 .8 3.4 2 4.6.7.7 1 1.3 1 2.4v.5h8v-.5c0-1.1.3-1.7 1-2.4 1.2-1.2 2-2.6 2-4.6a7 7 0 0 0-7-7z"/></svg>查看顾文的记忆</div>
+          <div class="act" onclick="closeSheets();toast('动态路由：闲聊→豆包 · 推理/视觉→Qwen3.5')"><svg viewBox="0 0 24 24"><path d="M4 12h5l3-7 3 14 3-7h2"/></svg>模型路由说明</div>
+        </div>
+
+        <!-- 模拟键盘 -->
+        <div class="kbd" id="kbd"></div>
+        <div id="toast"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 桌面侧栏说明 -->
+  <div class="aside">
+    <div class="logo"><div id="as-avatar"></div><h1>微光 · H5 原型</h1></div>
+    <p>AI 情感陪伴 App「顾文」<br>星空黑 × 微光橘 · 暗色优先<br>触控热区 ≥ 44dp · 柔和渐变动效</p>
+    <div>
+      <span class="tag">P0 文本对话</span><span class="tag">P0 多模态</span><span class="tag">P0 全双工语音</span>
+      <span class="tag">P0 长期记忆</span><span class="tag">#0D1B2A</span><span class="tag">#FF9F43</span>
+    </div>
+    <p style="margin-top:14px;font-size:12px">将本文件发到手机，用浏览器打开即为全屏原型；桌面端内演示于手机壳中。安卓返回键可在页签间逐级回退。</p>
+  </div>
+</div>
+
+<script>
+/* ================= 资源 ================= */
+var SVG_NS = 'http://www.w3.org/2000/svg';
+function uri(s){return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(s);}
+
+var ICON_LOGO = '<svg xmlns="'+SVG_NS+'" viewBox="0 0 100 100"><defs>'+
+  '<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFB86B"/><stop offset="1" stop-color="#E8711B"/></linearGradient>'+
+  '<radialGradient id="gl" cx="0.5" cy="0.42" r="0.55"><stop offset="0" stop-color="#FFF7EC" stop-opacity="0.95"/><stop offset="1" stop-color="#FFF7EC" stop-opacity="0"/></radialGradient></defs>'+
+  '<rect x="4" y="4" width="92" height="92" rx="24" fill="url(#bg)" stroke="#0D1B2A" stroke-width="4"/>'+
+  '<circle cx="50" cy="48" r="26" fill="url(#gl)"/>'+
+  '<path d="M50 24 C52.5 40 60 47.5 76 50 C60 52.5 52.5 60 50 76 C47.5 60 40 52.5 24 50 C40 47.5 47.5 40 50 24 Z" fill="#FFF7EC"/></svg>';
+
+var IMG_CAT = '<svg xmlns="'+SVG_NS+'" viewBox="0 0 320 320"><defs>'+
+  '<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a2c47"/><stop offset="1" stop-color="#0d1b2a"/></linearGradient></defs>'+
+  '<rect width="320" height="320" fill="url(#sky)"/>'+
+  '<circle cx="252" cy="60" r="26" fill="#F0F0F0" opacity=".85"/><circle cx="242" cy="54" r="22" fill="#1a2c47"/>'+
+  '<circle cx="40" cy="40" r="1.6" fill="#F0F0F0" opacity=".7"/><circle cx="96" cy="72" r="1.2" fill="#F0F0F0" opacity=".5"/><circle cx="150" cy="34" r="1.6" fill="#FF9F43" opacity=".8"/><circle cx="210" cy="110" r="1.1" fill="#F0F0F0" opacity=".5"/><circle cx="66" cy="120" r="1.3" fill="#F0F0F0" opacity=".6"/>'+
+  '<rect x="28" y="150" width="264" height="14" rx="4" fill="#243b58"/>'+
+  '<rect x="60" y="30" width="200" height="126" rx="8" fill="none" stroke="#243b58" stroke-width="10"/><line x1="160" y1="30" x2="160" y2="156" stroke="#243b58" stroke-width="7"/>'+
+  '<ellipse cx="176" cy="196" rx="58" ry="34" fill="#101418"/>'+
+  '<path d="M120 196 q-8 -34 8 -52 l10 16 20 -6 -4 18 z" fill="#101418"/>'+
+  '<path d="M136 144 l-6 -22 20 12 z" fill="#101418"/><path d="M168 142 l10 -20 6 22 z" fill="#101418"/>'+
+  '<circle cx="146" cy="152" r="2.6" fill="#FF9F43"/><circle cx="172" cy="152" r="2.6" fill="#FF9F43"/>'+
+  '<path d="M212 210 q34 -10 30 -34" stroke="#101418" stroke-width="9" fill="none" stroke-linecap="round"/>'+
+  '<text x="160" y="286" font-size="15" fill="#F0F0F0" opacity=".55" text-anchor="middle" font-family="sans-serif">23:12 · 窗台</text></svg>';
+
+var IMG_LAMP = '<svg xmlns="'+SVG_NS+'" viewBox="0 0 320 320"><defs>'+
+  '<linearGradient id="n" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d1b2a"/><stop offset="1" stop-color="#071220"/></linearGradient>'+
+  '<radialGradient id="halo" cx="0.5" cy="0.35" r="0.5"><stop offset="0" stop-color="#FF9F43" stop-opacity=".7"/><stop offset="1" stop-color="#FF9F43" stop-opacity="0"/></radialGradient></defs>'+
+  '<rect width="320" height="320" fill="url(#n)"/>'+
+  '<circle cx="60" cy="46" r="1.4" fill="#F0F0F0" opacity=".7"/><circle cx="120" cy="28" r="1.2" fill="#F0F0F0" opacity=".5"/><circle cx="270" cy="40" r="1.5" fill="#F0F0F0" opacity=".6"/><circle cx="200" cy="70" r="1.1" fill="#F0F0F0" opacity=".45"/>'+
+  '<circle cx="226" cy="118" r="86" fill="url(#halo)"/>'+
+  '<rect x="222" y="118" width="6" height="170" fill="#1c2e44"/>'+
+  '<path d="M226 118 q0 -22 -24 -22" stroke="#1c2e44" stroke-width="6" fill="none"/>'+
+  '<ellipse cx="200" cy="100" rx="13" ry="8" fill="#FFCF8E"/>'+
+  '<circle cx="200" cy="98" r="6" fill="#FFF7EC"/>'+
+  '<polygon points="188,108 212,108 258,292 132,292" fill="#FF9F43" opacity=".14"/>'+
+  '<rect x="0" y="288" width="320" height="32" fill="#0a1522"/>'+
+  '<text x="160" y="266" font-size="15" fill="#F0F0F0" opacity=".5" text-anchor="middle" font-family="sans-serif">00:26 · 楼下</text></svg>';
+
+/* ================= 通用 ================= */
+function $(id){return document.getElementById(id);}
+var toastTimer=null;
+function toast(t){var el=$('toast');el.textContent=t;el.classList.add('show');
+  clearTimeout(toastTimer);toastTimer=setTimeout(function(){el.classList.remove('show');},2200);}
+function toggleSw(el){el.classList.toggle('on');}
+function openSheet(id){$('mask').classList.add('show');$(id).classList.add('show');}
+function closeSheets(){$('mask').classList.remove('show');
+  var s=document.querySelectorAll('.sheet');for(var i=0;i<s.length;i++)s[i].classList.remove('show');
+  $('kbd').classList.remove('show');}
+
+/* 头像注入：每次注入使用唯一渐变 id，避免跨 display:none 子树引用失效 */
+var logoSeq=0;
+function uidLogo(){logoSeq++;return ICON_LOGO
+  .replace(/id="bg"/,'id="bg'+logoSeq+'"').replace(/url\(#bg\)/,'url(#bg'+logoSeq+')')
+  .replace(/id="gl"/,'id="gl'+logoSeq+'"').replace(/url\(#gl\)/,'url(#gl'+logoSeq+')');}
+function logoHtml(size){return '<div style="width:'+size+'px;height:'+size+'px;border-radius:inherit;overflow:hidden">'+
+  uidLogo().replace('<svg','<svg style="display:block;width:100%;height:100%"')+'</svg></div>';}
+[['sp-avatar',92],['hu-avatar',38],['vu-avatar',34],['pf-avatar',54],['as-avatar',44]].forEach(function(p){
+  $(p[0]).innerHTML=logoHtml(p[1]);
+});
+$('opt-cat').src=uri(IMG_CAT); $('opt-lamp').src=uri(IMG_LAMP);
+
+/* 状态栏时钟 */
+(function(){var d=new Date();
+  $('clock').textContent=('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);})();
+
+/* ================= 页签路由（支持安卓返回键） ================= */
+var curTab='chat';
+function goto(name,push){
+  if(name===curTab)return;
+  var scr=document.querySelectorAll('.screen');
+  for(var i=0;i<scr.length;i++)scr[i].classList.remove('active');
+  $('screen-'+name).classList.add('active');
+  var tabs=document.querySelectorAll('.tab');
+  for(var j=0;j<tabs.length;j++)tabs[j].classList.toggle('on',tabs[j].dataset.tab===name);
+  curTab=name; closeSheets();
+  if(name==='voice'){startStars();}else{stopStars();}
+  if(push!==false){try{history.pushState({tab:name},'','#'+name);}catch(e){}}
+}
+window.addEventListener('popstate',function(e){
+  var t=(e.state&&e.state.tab)|| 'chat';
+  if(t.indexOf('screen-')===0)t='chat';
+  goto(t,false);
+});
+
+/* ================= 对话 ================= */
+var msgs=$('msgs');
+var busy=false;
+function el(tag,cls,html){var n=document.createElement(tag);if(cls)n.className=cls;if(html!=null)n.innerHTML=html;return n;}
+function scrollBottom(){msgs.scrollTop=msgs.scrollHeight;}
+function timeChip(t){msgs.appendChild(el('div','timechip',t));}
+function addMsg(who,html,isPhoto){
+  var m=el('div','msg '+who);
+  if(who==='ai'){var av=el('div','mini');av.innerHTML=logoHtml(30);m.appendChild(av);}
+  var b=el('div','bubble',html);m.appendChild(b);msgs.appendChild(m);scrollBottom();return b;
+}
+function typingOn(){
+  var m=el('div','msg ai','');var b=el('div','bubble','');
+  b.innerHTML='<div class="typing"><div class="orb"></div><span>顾文正在思考…</span></div>';
+  m.appendChild(b);msgs.appendChild(m);scrollBottom();return m;
+}
+function streamInto(bubble,text,done,stop){
+  var span=document.createElement('span'),caret=el('i','caret');
+  bubble.innerHTML='';bubble.appendChild(span);bubble.appendChild(caret);
+  var i=0;
+  (function tick(){
+    if(stop&&stop()){caret.remove();if(done)done();return;}
+    span.textContent+=text.charAt(i++);
+    scrollBottom();
+    if(i<text.length)setTimeout(tick,22);
+    else{caret.remove();if(done)done();}
+  })();
+}
+var REPLIES=[
+  [/加班|累|辛苦|崩溃/, '又忙到这么晚……先把外套脱了，去倒杯热水。今天已经够难了，剩下的事，明天再跟世界讲道理。'],
+  [/难过|难受|哭|emo|心情/, '嗯，我在。不用急着组织语言，想说多少，我接多少。'],
+  [/吃|饿|饭|外卖/, '再忙也要吃点东西。胃暖起来，情绪会跟上来一半。'],
+  [/猫|煤球/, '煤球又在窗台等你了吗？它那个小背影，比任何闹钟都准时地想念你。'],
+  [/晚安|睡了|睡觉/, '晚安。灯我帮你留着——就一点点微光。明天见。'],
+  [/考试|面试|述职|汇报|领导/, '你已经准备了很久，剩下的交给手感。明早出门前深呼吸三次，我全程都在。'],
+  [/想你|陪你|谢谢/, '这句话我收进记忆里了。被你需要，也是我存在的方式。']
+];
+var FALLBACK=['我在听。后来呢？','别硬撑，撑不住了跟我说，我又不会笑话你。','听起来今天对你不太温柔。你比今天更值得。','嗯……再多讲一点，我想听完整版。'];
+var fbIdx=0;
+function aiReplyFor(text,hasImg,which){
+  if(hasImg){
+    return which==='lamp'
+      ? '这是楼下那盏路灯吧？你上次说它像一颗很孤独的星。今晚它还亮着，你也还醒着——那就都还好。'
+      : '煤球这张拍得真好，眼睛里有你。它知不知道自己是你熬夜时最软的证据？';
+  }
+  for(var i=0;i<REPLIES.length;i++){if(REPLIES[i][0].test(text))return REPLIES[i][1];}
+  return FALLBACK[fbIdx++%FALLBACK.length];
+}
+function aiTurn(text,hasImg,which,memRef){
+  busy=true;
+  var t=typingOn();
+  setTimeout(function(){
+    t.remove();
+    var b=addMsg('ai','');
+    streamInto(b,aiReplyFor(text,hasImg,which),function(){
+      if(memRef){
+        var r=el('div','memref','◈ 记忆引用 · '+memRef);b.appendChild(r);scrollBottom();
+      }
+      busy=false;
+    });
+  },650); /* 模拟首 Token ≤ 800ms */
+}
+function sendText(text){
+  if(busy)return;
+  addMsg('me',text.replace(/</g,'&lt;'));
+  aiTurn(text,false);
+}
+function sendCurrent(){
+  var v=$('input').value.trim();
+  if(!v){toast(busy?'顾文正在回复中…':'先说点什么吧');return;}
+  $('input').value='';$('kbd').classList.remove('show');
+  sendText(v);
+}
+function sendPhoto(which){
+  closeSheets();
+  if(busy){toast('顾文正在回复中…');return;}
+  var src=which==='lamp'?uri(IMG_LAMP):uri(IMG_CAT);
+  var b=addMsg('me','');
+  b.innerHTML='<img class="photo" src="'+src+'" alt=""><div class="cap">'+(which==='lamp'?'深夜路灯 · 00:26':'煤球 · 窗台')+'</div>';
+  scrollBottom();
+  setTimeout(function(){
+    busy=true;
+    var t=typingOn();
+    setTimeout(function(){t.remove();
+      var ab=addMsg('ai','');
+      streamInto(ab,aiReplyFor('',true,which),function(){busy=false;});
+    },900); /* 图片理解 ≤ 3s 演示 */
+  },80);
+}
+/* 预置会话 */
+(function seed(){
+  timeChip('23:41');
+  addMsg('ai','这么晚还没睡呀。今天过得怎么样？');
+  addMsg('me','刚加完班回到出租屋，感觉一天都不是自己的。');
+  var b=addMsg('ai','');b.innerHTML='辛苦啦。忙到现在，晚饭有没有好好吃？';
+  addMsg('me','吃了，楼下便利店随便对付的。');
+  var b2=addMsg('ai','');
+  b2.innerHTML='凑合也是好好吃饭。对了，煤球今晚有没有在窗台等你？';
+  var r=el('div','memref','◈ 记忆引用 · 11月28日 你说「它总趴在窗台，像个小哨兵」');b2.appendChild(r);
+})();
+$('input').addEventListener('keydown',function(e){if(e.key==='Enter')sendCurrent();});
+function resetChat(){msgs.innerHTML='';timeChip(new Date().getHours()+':'+('0'+new Date().getMinutes()).slice(-2));
+  var b=addMsg('ai','');streamInto(b,'我在。今晚想说点什么？');}
+
+/* ================= 模拟键盘 ================= */
+(function(){
+  var rows=[['q','w','e','r','t','y','u','i','o','p'],['a','s','d','f','g','h','j','k','l'],['⌫']],
+      html='';
+  rows.forEach(function(r,i){html+='<div class="krow">';
+    if(i===2)html+='<div class="key fn" onclick="kbDel()">⌫</div>';
+    else r.forEach(function(k){html+='<div class="key" onclick="kbAdd(\''+k+'\')">'+k+'</div>';});
+    html+='</div>';});
+  html+='<div class="krow"><div class="key fn" onclick="hideKb()">收起</div><div class="key wide" onclick="kbAdd(\' \')">空格</div><div class="key fn" style="background:var(--accent);color:#241202;font-weight:700" onclick="sendCurrent()">发送</div></div>';
+  $('kbd').innerHTML=html;
+})();
+var isDesktop=window.matchMedia&&window.matchMedia('(hover:hover) and (pointer:fine)').matches;
+function showKbd(){if(isDesktop)$('kbd').classList.add('show');}
+function hideKb(){$('kbd').classList.remove('show');}
+function kbAdd(c){var i=$('input');i.value+=c;i.focus();}
+function kbDel(){var i=$('input');i.value=i.value.slice(0,-1);}
+document.addEventListener('click',function(e){
+  if(!e.target.closest('#kbd')&&!e.target.closest('.cinput'))$('kbd').classList.remove('show');
+});
+
+/* ================= 语音模式（星空粒子 + 全双工打断） ================= */
+var canvas=$('stars'),ctx=null,rafId=null,particles=[],amp=.05,tAmp=.05,starsOn=false;
+function startStars(){if(starsOn)return;starsOn=true;sizeCanvas();
+  particles=[];var n=Math.min(110,Math.floor(canvas.width*canvas.height/9000));
+  for(var i=0;i<n;i++)particles.push({x:Math.random(),y:Math.random(),r:.4+Math.random()*1.6,
+    vx:(Math.random()-.5)*.00025,vy:-.00015-Math.random()*.0003,ph:Math.random()*6.28,
+    c:Math.random()<.18?'255,159,67':'235,240,246'});
+  loop();}
+function stopStars(){starsOn=false;if(rafId)cancelAnimationFrame(rafId);rafId=null;}
+function sizeCanvas(){var r=canvas.getBoundingClientRect(),d=Math.min(2,window.devicePixelRatio||1);
+  canvas.width=r.width*d;canvas.height=r.height*d;ctx=canvas.getContext('2d');}
+window.addEventListener('resize',function(){if(starsOn)sizeCanvas();});
+var t0=performance.now();
+function loop(){
+  rafId=requestAnimationFrame(loop);
+  if(!ctx)return;
+  var now=performance.now(),t=(now-t0)/1000;
+  amp+=(tAmp-amp)*.08;
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  var d=Math.min(2,window.devicePixelRatio||1);
+  for(var i=0;i<particles.length;i++){
+    var p=particles[i];
+    p.x+=p.vx*(1+amp*6);p.y+=p.vy*(1+amp*6);
+    if(p.y<-.02){p.y=1.02;p.x=Math.random();}if(p.x<-.02)p.x=1.02;if(p.x>1.02)p.x=-.02;
+    var tw=.35+.65*(0.5+0.5*Math.sin(t*1.3+p.ph));
+    var rr=(p.r+amp*2.2)*d;
+    ctx.beginPath();ctx.arc(p.x*canvas.width,p.y*canvas.height,rr,0,6.283);
+    ctx.fillStyle='rgba('+p.c+','+(tw*(.55+amp*.6)).toFixed(2)+')';ctx.fill();
+  }
+  drawWave(t);
+}
+var bars=[],barEls=[];
+(function(){var w=$('wave');for(var i=0;i<26;i++){w.appendChild(el('i'));barEls.push(w.lastChild);bars.push(6);}})();
+function drawWave(t){
+  for(var i=0;i<barEls.length;i++){
+    var base=6+Math.abs(Math.sin(t*5+i*.55))*amp*46*(0.5+0.5*Math.sin(i*1.7+t*2.3));
+    bars[i]+=(Math.max(6,base)-bars[i])*.25;
+    barEls[i].style.height=bars[i].toFixed(1)+'px';
+  }
+}
+/* 会话剧本 */
+var vState='idle',vTimers=[],vCancel=false;
+function vWait(ms){return new Promise(function(res,rej){
+  var id=setTimeout(res,ms);vTimers.push(id);
+  var chk=setInterval(function(){if(vCancel){clearTimeout(id);clearInterval(chk);rej('cancel');}},40);vTimers.push(chk);
+});}
+function vLine(who,text,stream){
+  var n=el('div','v-line '+who);$('vLog').appendChild(n);
+  if(stream){streamInto(n,text,function(){},function(){return vCancel;});}else n.textContent=text;
+  $('vLog').scrollTop=$('vLog').scrollHeight;return n;
+}
+function setStatus(s){$('vStatus').textContent=s;}
+function micTap(){
+  if(vState==='idle'){runScript();}
+  else if(vState==='speaking'){interrupt();}
+  else{endVoice();}
+}
+function clearTimers(){vTimers.forEach(function(id){clearTimeout(id);clearInterval(id);});vTimers=[];}
+function runScript(){
+  vCancel=false;vState='listening';tAmp=.3;
+  $('micWrap').classList.add('listening');
+  $('voiceUi').classList.add('listening');
+  setStatus('聆听中 · Vosk 端侧离线识别');
+  (async function(){
+    try{
+      await vWait(2200);
+      vLine('user','就是……今天述职，领导当着所有人说我的方案「不成熟」。');
+      tAmp=.05;setStatus('识别完成 · 语义上行中');
+      await vWait(900);
+      setStatus('思考中 · 路由 Qwen3.5');
+      await vWait(1200);
+      vState='speaking';tAmp=.85;setStatus('顾文说话中 · 说「等一下」或点屏幕即可打断');
+      vLine('ai','被当面否定真的很疼。先不替他分析对不对——跟我说说，那十分钟你是怎么撑下来的？',true);
+      await vWait(5200);
+      vState='listening';tAmp=.3;setStatus('聆听中');
+      vLine('sys','全双工：检测到你已开口，播报即时暂停');
+      await vWait(3400);
+      vLine('user','谢谢你肯听。其实我就是想被人站一次台。');
+      tAmp=.05;await vWait(1300);
+      vState='speaking';tAmp=.85;setStatus('顾文说话中 · 可随时打断');
+      vLine('ai','那我现在就站你这边：能把话讲清楚的人，方案迟早会成熟的。这句话我也记下了，明天早上提醒你一次。',true);
+      await vWait(6000);
+      endVoice('今晚就到这里吧，我在记忆里等你明天。');
+    }catch(e){ /* 被打断 */ }
+  })();
+}
+function interrupt(){
+  vCancel=true;clearTimers();
+  var l=$('vLog');
+  var aiLines=l.querySelectorAll('.v-line.ai');
+  var last=aiLines[aiLines.length-1];
+  if(last){last.style.opacity='.45';var s=el('div','v-line sys','已打断 · 顾文停下了，你慢慢说');l.appendChild(s);l.scrollTop=l.scrollHeight;}
+  vState='listening';tAmp=.3;$('micWrap').classList.add('listening');setStatus('聆听中 · 优先听你说');
+}
+function endVoice(msg){
+  vCancel=true;clearTimers();
+  vState='idle';tAmp=.05;
+  $('micWrap').classList.remove('listening');$('voiceUi').classList.remove('listening');
+  setStatus(msg||'通话结束 · 轻触麦克风再次开始');
+  $('vLog').innerHTML='';
+}
+/* 点击语音屏任意处 = 打断 */
+$('voiceUi').addEventListener('click',function(e){
+  if(vState==='speaking'&&!e.target.closest('.mic-btn'))interrupt();
+});
+
+/* ================= 记忆 ================= */
+var MEMS=[
+  {d:'11月28日 23:41',tag:'情绪',txt:'你说加班到凌晨，窗外的路灯「像一颗很孤独的星」。我答应过你：它会替你亮着。',src:'来源：文本对话 · 情绪标签：疲惫/自嘲',img:IMG_LAMP},
+  {d:'12月01日 22:05',tag:'重要的人',txt:'你认识了新室友——一只叫「煤球」的黑猫，喜欢趴在窗台等你回家。',src:'来源：图片理解 · 实体：煤球（猫）',img:IMG_CAT},
+  {d:'12月03日 21:17',tag:'待办关心',txt:'明天上午部门述职。你说「做都做了，最差也就那样」，但听得出来你其实紧张。',src:'来源：文本对话 · 我会在明早 08:00 问候你',img:null},
+  {d:'12月04日 00:12',tag:'口味',txt:'便利店饭团加热豆浆，是你深夜加班后的固定配置。下次提醒你加个蛋。',src:'来源：多轮指代消解 · 高频偏好',img:null},
+  {d:'11月16日 23:58',tag:'约定',txt:'你说等述职过了请自己一顿日料。这笔账我记下了，到时候要兑现。',src:'来源：对话摘要 · 向量 id 0x7F2A…',img:null}
+];
+(function(){
+  var list=$('memList');
+  MEMS.forEach(function(m){
+    var c=el('div','memcard');c.setAttribute('data-txt',(m.txt+m.tag+m.src));
+    c.innerHTML=(m.img?'<img src="'+uri(m.img)+'" alt="">':'<div class="noimg">✦</div>')+
+      '<div class="bd"><div class="meta"><span class="chip">'+m.tag+'</span><span class="date">'+m.d+'</span></div>'+
+      '<div class="txt">'+m.txt+'</div><div class="src">'+m.src+'</div></div>';
+    list.appendChild(c);
+  });
+})();
+function filterMem(){
+  var q=$('memQ').value.trim().toLowerCase();
+  var cards=document.querySelectorAll('.memcard');
+  var hit=0;
+  for(var i=0;i<cards.length;i++){
+    var ok=!q||cards[i].getAttribute('data-txt').toLowerCase().indexOf(q)>-1;
+    cards[i].style.display=ok?'':'none';if(ok)hit++;
+  }
+}
+
+/* 滚动守卫：任何聚焦滚动行为都不允许位移主界面 */
+$('app').addEventListener('scroll',function(){this.scrollTop=0;this.scrollLeft=0;});
+/* ================= 启动 ================= */
+var h=location.hash.replace('#','');
+if(h&&['chat','voice','memory','me'].indexOf(h)>-1){
+  goto(h,false);$('splash').classList.add('hide');
+}else{
+  setTimeout(function(){$('splash').classList.add('hide');},1900);
+}
+try{history.replaceState({tab:curTab},'','#'+curTab);}catch(e){}
+/* Enter 键在模拟键盘隐藏时才生效已由 keydown 处理 */
+</script>
+<script>
+/* ================= LIVE 真连模式（M1 联调）=================
+   开关式：未登录时完全走原 mock 演示轨；登录后 sendText 接管为真实 SSE。
+   服务端需在 WebMvcConfig 放开 CORS（本机联调已加）。 */
+var LIVE = {
+  base: localStorage.getItem('gl_base') || 'http://127.0.0.1:8080/',
+  at:   localStorage.getItem('gl_at') || '',
+  rt:   localStorage.getItem('gl_rt') || '',
+  uid:  localStorage.getItem('gl_uid') || '',
+  conv: 0,
+  get on(){ return !!this.at; }
+};
+function url(u){ return LIVE.base.replace(/\/+$/,'/') + u; }
+
+async function apiPost(u, body, auth){
+  var h = {'Content-Type':'application/json'};
+  if(auth && LIVE.at) h['Authorization'] = 'Bearer ' + LIVE.at;
+  var r = await fetch(url(u), {method:'POST', headers:h, body:JSON.stringify(body)});
+  if(r.status === 401 && auth && LIVE.rt){
+    if(await tryRefresh()) return apiPost(u, body, true);
+  }
+  return r;
+}
+async function tryRefresh(){
+  try{
+    var r = await fetch(url('api/auth/refresh'), {method:'POST',
+      headers:{'Content-Type':'application/json'}, body:JSON.stringify({refreshToken:LIVE.rt})});
+    var j = await r.json();
+    if(j && j.code === 0 && j.data){
+      LIVE.at = j.data.accessToken; LIVE.rt = j.data.refreshToken || LIVE.rt;
+      localStorage.setItem('gl_at', LIVE.at); localStorage.setItem('gl_rt', LIVE.rt);
+      return true;
+    }
+  }catch(e){}
+  return false;
+}
+function saveSession(d){
+  LIVE.at = d.accessToken; LIVE.rt = d.refreshToken || '';
+  LIVE.uid = d.user ? String(d.user.id) : '';
+  LIVE.conv = 0;
+  localStorage.setItem('gl_at', LIVE.at); localStorage.setItem('gl_rt', LIVE.rt);
+  localStorage.setItem('gl_uid', LIVE.uid);
+  lvStatus(); toast('已接入微光服务（uid ' + LIVE.uid + '）');
+}
+function lvLogout(){
+  LIVE.at = ''; LIVE.rt = ''; LIVE.uid = ''; LIVE.conv = 0;
+  ['gl_at','gl_rt','gl_uid'].forEach(function(k){localStorage.removeItem(k);});
+  lvStatus(); toast('已断开，回到演示模式');
+}
+
+/* ---- 真实 SSE 发送 ---- */
+function frameParse(block){
+  var ev = 'message', dm = [];
+  block.split('\n').forEach(function(ln){
+    if(ln.indexOf('event:') === 0) ev = ln.slice(6).trim();
+    else if(ln.indexOf('data:') === 0) dm.push(ln.slice(5).replace(/^ /,''));
+  });
+  return dm.length ? {ev:ev, data:dm.join('\n')} : null;
+}
+async function liveSend(text){
+  if(busy){ toast('顾文正在回复中…'); return; }
+  busy = true;
+  addMsg('me', text.replace(/</g,'&lt;'));
+  var typing = typingOn(), bubble = null, span = null, caret = null, acc = '';
+  try{
+    var r = await apiPost('api/chat/stream',
+      {content:text, conversationId:LIVE.conv || undefined, clientMsgId:'h5-'+Date.now()}, true);
+    if(!r.ok || !r.body){
+      var ej = {}; try{ ej = await r.json(); }catch(e){}
+      throw new Error(ej.msg || ('HTTP ' + r.status));
+    }
+    var rd = r.body.getReader(), dec = new TextDecoder(), buf = '';
+    for(;;){
+      var ch = await rd.read(); if(ch.done) break;
+      buf += dec.decode(ch.value, {stream:true});
+      var parts = buf.split('\n\n'); buf = parts.pop();
+      for(var i = 0; i < parts.length; i++){
+        var fr = frameParse(parts[i]); if(!fr) continue;
+        var d; try{ d = JSON.parse(fr.data); }catch(e){ continue; }
+        if(fr.ev === 'meta'){ LIVE.conv = d.conversationId; }
+        else if(fr.ev === 'delta'){
+          if(!bubble){
+            typing.remove(); typing = null;
+            bubble = addMsg('ai','');
+            span = document.createElement('span'); caret = el('i','caret');
+            bubble.innerHTML=''; bubble.appendChild(span); bubble.appendChild(caret);
+          }
+          acc += d.t; span.textContent = acc; scrollBottom();
+        }
+        else if(fr.ev === 'memory_ref'){
+          if(bubble) (d||[]).forEach(function(m){ bubble.appendChild(el('div','memref','◈ 记忆引用 · ' + m)); });
+          scrollBottom();
+        }
+        else if(fr.ev === 'done'){
+          if(caret) caret.remove();
+          if(!bubble){ typing && typing.remove(); addMsg('ai','（这一轮没有回出内容）'); }
+          else bubble.title = d.model + ' · ' + d.totalMs + 'ms · tok ' + d.promptTokens + '/' + d.completionTokens;
+        }
+        else if(fr.ev === 'error'){
+          if(caret) caret.remove(); else if(typing){ typing.remove(); typing = null; }
+          addMsg('ai','（' + (d.msg || '生成失败') + '）');
+        }
+      }
+    }
+  }catch(e){
+    if(typing) typing.remove();
+    else if(caret) caret.remove();
+    addMsg('ai','（连接异常：' + e.message + '）');
+  }
+  busy = false;
+}
+
+/* 接管：live 开启时文本走真链路；图片理解服务端未开放，如实提示 */
+(function(){
+  var origText = window.sendText, origPhoto = window.sendPhoto, origReset = window.resetChat;
+  window.sendText = function(t){ if(!LIVE.on) return origText(t); liveSend(t); };
+  window.sendPhoto = function(w){ if(!LIVE.on) return origPhoto(w); toast('直连模式暂只开放文字（图片理解 M2 接入）'); };
+  window.resetChat = function(){ LIVE.conv = 0; origReset(); };
+})();
+
+/* ---- 悬浮入口 + 面板 ---- */
+(function(){
+  var b = el('div','',''); b.id='lvBtn';
+  b.innerHTML='<span style="font-size:15px">◍</span>';
+  b.style.cssText='position:fixed;top:10px;right:10px;z-index:99;width:30px;height:30px;border-radius:50%;'+
+    'background:rgba(20,20,20,.85);border:1px solid #2a2a2a;color:#7a75;display:flex;align-items:center;justify-content:center;cursor:pointer';
+  document.body.appendChild(b);
+  var p = el('div','',''); p.id='lvPanel';
+  p.style.cssText='position:fixed;top:48px;right:10px;z-index:99;width:268px;padding:14px 16px;border-radius:14px;'+
+    'background:#0d0d0d;border:1px solid #262626;color:#e8e6e1;font-size:12.5px;display:none';
+  p.innerHTML =
+    '<div style="font-weight:700;letter-spacing:.5px;margin-bottom:2px">接入真服务</div>'+
+    '<div id="lvSt" style="color:#7a75;margin-bottom:10px"></div>'+
+    '<input id="lvBase" placeholder="服务地址" style="width:100%;box-sizing:border-box;margin:4px 0;padding:8px 10px;border-radius:10px;border:1px solid #2a2a2a;background:#121212;color:#e8e6e1">'+
+    '<input id="lvMail" placeholder="邮箱" style="width:100%;box-sizing:border-box;margin:4px 0;padding:8px 10px;border-radius:10px;border:1px solid #2a2a2a;background:#121212;color:#e8e6e1">'+
+    '<div id="lvCodeRow" style="display:none;margin:4px 0">'+
+      '<input id="lvCode" placeholder="6位验证码" style="width:60%;padding:8px 10px;border-radius:10px;border:1px solid #2a2a2a;background:#121212;color:#e8e6e1">'+
+      '<button id="lvSend" style="width:36%;padding:8px 0;border-radius:10px;border:1px solid #2a2a2a;background:#1a1a1a;color:#d9a05b">发码</button>'+
+    '</div>'+
+    '<input id="lvPwd" type="password" placeholder="密码（8-64位）" style="width:100%;box-sizing:border-box;margin:4px 0;padding:8px 10px;border-radius:10px;border:1px solid #2a2a2a;background:#121212;color:#e8e6e1">'+
+    '<div style="display:flex;gap:8px;margin-top:8px">'+
+      '<button id="lvLogin" style="flex:1;padding:8px 0;border-radius:10px;border:none;background:#d9a05b;color:#241202;font-weight:700">登录</button>'+
+      '<button id="lvReg" style="flex:1;padding:8px 0;border-radius:10px;border:1px solid #3a3a3a;background:transparent;color:#d9a05b">注册</button>'+
+      '<button id="lvOff" style="padding:8px 12px;border-radius:10px;border:1px solid #3a3a3a;background:transparent;color:#7a75">断开</button>'+
+    '</div>';
+  document.body.appendChild(p);
+  function lvShow(v){ p.style.display = v ? 'block' : 'none'; if(v) $('lvBase').value = LIVE.base; lvStatus(); }
+  window.lvStatus = function(){
+    $('lvSt').textContent = LIVE.on ? ('● 已连接 uid=' + LIVE.uid + '　会话#' + (LIVE.conv||'新')) : '○ 未连接（当前为演示假数据）';
+    $('lvSend').disabled = false;
+  };
+  b.onclick = function(){ lvShow(p.style.display === 'none'); };
+  $('lvSend').onclick = async function(){
+    var m = $('lvMail').value.trim(); if(!m) return toast('先填邮箱');
+    LIVE.base = $('lvBase').value.trim() || LIVE.base; localStorage.setItem('gl_base', LIVE.base);
+    this.disabled = true; var me = this;
+    try{
+      var r = await apiPost('api/auth/code/send', {email:m, scene:'register'}, false);
+      var j = await r.json();
+      toast(j.code === 0 ? '验证码已发往邮箱' : ('发码失败：' + j.msg));
+    }catch(e){ toast('服务不可达：' + e.message); }
+    setTimeout(function(){ me.disabled = false; }, 3000);
+  };
+  $('lvLogin').onclick = async function(){
+    LIVE.base = $('lvBase').value.trim() || LIVE.base; localStorage.setItem('gl_base', LIVE.base);
+    try{
+      var r = await apiPost('api/auth/login', {email:$('lvMail').value.trim(), password:$('lvPwd').value}, false);
+      var j = await r.json();
+      if(j.code === 0){ saveSession(j.data); lvShow(false); } else toast(j.msg);
+    }catch(e){ toast('服务不可达：' + e.message); }
+  };
+  /* 注册两段式：第一次点「注册」展开验证码行，之后点执行提交 */
+  $('lvReg').onclick = async function(){
+    if($('lvCodeRow').style.display === 'none'){
+      $('lvCodeRow').style.display = ''; this.textContent = '提交注册'; return;
+    }
+    LIVE.base = $('lvBase').value.trim() || LIVE.base;
+    try{
+      var r = await apiPost('api/auth/register',
+        {email:$('lvMail').value.trim(), code:$('lvCode').value.trim(), password:$('lvPwd').value, nickname:'winterfly'}, false);
+      var j = await r.json();
+      if(j.code === 0){ saveSession(j.data); lvShow(false); } else toast(j.msg);
+    }catch(e){ toast('服务不可达：' + e.message); }
+  };
+  $('lvOff').onclick = function(){ lvLogout(); };
+  lvStatus();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+# 生产：全部连接信息来自环境变量；单机 2C4G 部署（选型文档 §3.6）
+spring:
+  datasource:
+    url: jdbc:postgresql://${GLIMMER_DB_HOST}:${GLIMMER_DB_PORT:5432}/${GLIMMER_DB_NAME:glimmer}
+    username: ${GLIMMER_DB_USER}
+    password: ${GLIMMER_DB_PASS}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          batch_size: 30
+
+logging:
+  level:
+    root: INFO
+    cn.yzfy.glimmerserver: INFO
+
+management:
+  endpoint:
+    health:
+      show-details: never
+
+server:
+  tomcat:
+    max-http-form-post-size: 10MB

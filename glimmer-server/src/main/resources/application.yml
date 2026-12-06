@@ -1,0 +1,156 @@
+# ============================================================
+# 微光 glimmer-server · 基础配置
+# 环境差异放 application-{dev,prod}.yml；密钥一律走环境变量，禁止写死
+# ============================================================
+spring:
+  application:
+    name: glimmer-server
+  profiles:
+    active: dev
+
+  # 流式/SSE/WebSocket 这类 IO 密集场景：Java 21 虚拟线程（选型文档 §3.3）
+  threads:
+    virtual:
+      enabled: true
+
+  # 优雅停机（配合 PRD 99.5% 可用性）
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+
+  datasource:
+    hikari:
+      maximum-pool-size: 10        # 2C4G 单机预算，见选型文档 §5-4
+      minimum-idle: 2
+      connection-timeout: 5000
+
+  # 邮箱验证码 SMTP（163: 465/SSL；账号密码走环境变量，dev 有本地默认）
+  mail:
+    protocol: smtp
+    host: ${MAIL_HOST:smtp.163.com}
+    port: ${MAIL_PORT:465}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    nickname: ${MAIL_NICKNAME:微光}
+    default-encoding: utf-8
+    properties:
+      mail:
+        smtp:
+          auth: true
+          ssl:
+            enable: true
+          socketFactory:
+            class: javax.net.ssl.SSLSocketFactory
+            port: ${MAIL_PORT:465}
+          connectiontimeout: 5000
+          timeout: 8000
+          writetimeout: 8000
+        debug: false               # 生产关闭；dev profile 可临时打开排查
+
+  # schema 管理（不用 Flyway/JPA）：dev 用 sql.init 幂等脚本自动建表；
+  # prod 手动 psql 执行 db/schema.sql + db/upgrades/V{n}__*.sql，见 weiguang-db-design.md §8
+  sql:
+    init:
+      mode: never
+      schema-locations: classpath:db/schema.sql
+
+  cache:
+    type: caffeine
+    caffeine:
+      spec: maximumSize=500,expireAfterWrite=10m   # 将来切 Redis 只改这里（抽象层见选型文档 §3.6）
+
+  servlet:
+    multipart:
+      max-file-size: 5MB           # 端侧已压图（≤500KB 目标），服务端留余量
+      max-request-size: 10MB
+
+  jackson:
+    default-property-inclusion: non_null
+    time-zone: Asia/Shanghai
+
+  # ---- 模型供应商（OpenAI 兼容协议）----
+  # 默认走 Qwen DashScope compatible-mode；豆包在路由层作为第二个 ChatModel
+  # 模型名以厂商控制台实际在售为准（选型文档 §5-1），全部可环境变量覆盖
+  ai:
+    openai:
+      api-key: ${GLIMMER_QWEN_API_KEY:}
+      # Spring AI 2.1 起 openai-java SDK 把 base-url 视作含版本段的完整根（SDK 直接拼 /chat/completions）
+      base-url: ${GLIMMER_QWEN_BASE_URL:https://dashscope.aliyuncs.com/compatible-mode/v1}
+      chat:
+        options:
+          model: ${GLIMMER_QWEN_MODEL:qwen-plus}
+          temperature: 0.8         # 陪伴人设偏发散
+      embedding:
+        options:
+          model: ${GLIMMER_EMBED_MODEL:text-embedding-v3}
+
+# ---- MyBatis-Plus（boot4 starter 3.5.19）----
+mybatis-plus:
+  mapper-locations: classpath*:/mapper/**/*.xml
+  type-handlers-package: cn.yzfy.glimmerserver.infra.typehandler   # pgvector VectorTypeHandler 等
+  global-config:
+    banner: false
+    db-config:
+      id-type: auto                # PG BIGSERIAL 主键，禁用 MP 雪花 id（与 DBA 设计一致）
+  configuration:
+    map-underscore-to-camel-case: true
+
+server:
+  port: 8080
+  shutdown: graceful
+  compression:
+    enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: when-authorized
+
+# ---- 业务自有配置（glimmer.* 前缀，映射到 GlimmerProperties）----
+glimmer:
+  persona:
+    default-id: guwen              # P0 单角色「顾文」
+  auth:
+    jwt-secret: ${GLIMMER_JWT_SECRET:dev-jwt-secret-32-bytes-do-not-use}   # 服务端 SHA-256 后作 HMAC key；生产必须注入高熵值
+    access-ttl-minutes: 120
+    refresh-ttl-days: 30
+  code:
+    ttl-seconds: 300               # 邮箱验证码有效期
+    resend-interval-seconds: 60    # 同邮箱同场景重发间隔
+  chat:
+    history-window: 20             # 注入 prompt 的最近消息数（与端侧 Room 缓存一致）
+    sse-timeout-seconds: 120
+    first-token-timeout-seconds: 15
+    default-model: ${GLIMMER_QWEN_MODEL:qwen-plus}
+    default-temperature: 0.8
+  provider:
+    doubao:
+      api-key: ${GLIMMER_DOUBAO_API_KEY:}
+      base-url: ${GLIMMER_DOUBAO_BASE_URL:https://ark.cn-beijing.volces.com/api/v3}
+      model: ${GLIMMER_DOUBAO_MODEL:doubao-seed-character-251128}   # 账号实际激活版本（260628 未开通）
+  routing:
+    # 动态路由阈值（选型文档 §3.3）：短文本闲聊→豆包，复杂/带图→Qwen
+    chitchat-max-chars: 40
+    fallback-enabled: true
+  memory:
+    top-k: 4
+    similarity-threshold: 0.72
+    decay-daily: 0.995             # 时间衰减系数
+    embedding-dim: 1024            # 与 db/schema.sql 的 vector(1024) 一致，换 embedding 模型需同步迁移
+  care:
+    # 主动关怀调度（选型文档 §3.3 关怀 graph；表结构见 weiguang-db-design.md care_task）
+    scan-interval-seconds: 60
+    max-per-day: 2
+    cooldown-after-ignores: 3      # 连续 N 次未回复 → 冷却
+    cooldown-days: 7
+    min-trigger-score: 0.55        # 触发打分低于此值不进生成
+  crypto:
+    aes-key: ${GLIMMER_AES_KEY:}   # AES-256-GCM，32 字节 Base64；生产必须注入
+  voice:
+    tts:
+      provider-url: ${GLIMMER_TTS_URL:}   # Qwen-Audio-3.1-TTS-Flash（SAA 引入后可走原生流式）
+      api-key: ${GLIMMER_TTS_API_KEY:}
+      price-per-10k-chars: 0.2
