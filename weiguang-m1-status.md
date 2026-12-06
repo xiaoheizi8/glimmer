@@ -48,6 +48,8 @@ controller/ Auth,Chat(SSE),Conversation,User
 - `WebMvcConfig` 放开 CORS（`/api/**`，本机联调用，M4 收紧）——H5 file://origin 也能直连。
 - `GlobalExceptionHandler` 改为**直接写 response**：SSE 端点（Accept: text/event-stream）上抛 BizException 时内容协商会炸 500，现在 401/403 语义码正常透出；`isCommitted` 后跳过（由流内 error 帧兜底）。
 - done 帧 `model` 字段补真实模型名。
+- **双供应商路由上线（M4 能力提前解锁）**：`SpringAiLlmGateway` 重构为 Qwen（starter bean）+ 豆包（Ark，懒建 `OpenAIClientImpl/AsyncImpl`，绕开容器多 bean 问题）。路由：`routeReason=chitchat`（≤40 字）→ `doubao-seed-character-251128`，其余 → `qwen-plus`；首包前失败自动互备（`model_call_log.fallback=true`），流已吐字不重连。`LlmChunk.end` 携带实际模型名贯穿到 done 帧。E2E 实测：短聊 doubao 1965ms、长答 qwen 1403ms，账单表 provider/model/route 全对。
+- **配置脱敏**：`application-dev.yml` 的 PG/163 明文口令改为空默认值 + `keys.local.txt`（gitignore）承接 + `env-dev.ps1` 注入，为推送公开仓库扫清障碍。
 
 ### 数据库（线上 glimmer 库已应用）
 - V2 迁移：`app_user` 加 `email`(unique 部分索引)、`password_hash`；`device_id` 改可空。幂等，已在 127.0.0.1 执行成功（PG 16.2 + pgvector）。
@@ -75,11 +77,12 @@ controller/ Auth,Chat(SSE),Conversation,User
 3. 测试加载了 `profiles.active=dev`，`application-dev.yml` 的 PG 数据源穿透 H2 → 测试 `application.properties` 顶回 `spring.profiles.active=test`。
 4. Spring AI 2.1：base-url 缺 `/v1` + 默认模型 gpt-5-mini 未覆盖（见上）。
 5. 安卓 `EncryptedSharedPreferences.create` 新签名用 `MasterKey` 对象；泛型匿名类需 source 11。
+6. **PS 5.1 读无 BOM 的 UTF-8 .ps1 按 GBK 解码**：行尾全角 `）`（EF BC 89）+ LF 是非法 GBK 序列，**换行被吞、下一行并入注释**——env-dev.ps1 的默认值行就这样静默失效。规则：所有 .ps1 必须存 **UTF-8 with BOM**（write/edit 工具产无 BOM 文件，编辑 ps1 后必须补 BOM）。
 
 ## 待办 / 需你侧动作
-- [ ] **Ark 控制台激活豆包模型**（`doubao-seed-character-*` 报 ModelNotOpen），否则 M4 双供应商路由的降级链走不通。MVP 单 Qwen 不阻塞。
+- [x] **Ark 控制台激活豆包模型**：已激活（2026-12-06）。实际可用版本是 `doubao-seed-character-251128`（`260628` 仍 ModelNotOpen），配置/路由已按 251128 落地，验证脚本 `scripts/check-ark.ps1`。
+- [x] `git init` + 首提交：**已推送** https://gitee.com/winterFly/glimmer （master，100 文件；`keys.local.txt` 已 gitignore；dev yml 的 PG/163 口令已脱敏为空默认值，真实值走 keys.local.txt → env-dev.ps1 注入）。
 - [ ] 注册全链路 E2E：需能读 163 邮箱验证码；当前用 `tools/MkUser.java` 直插了一个已知密码用户 `smoke-winterfly@163.com`（密码见 keys.local.txt 的 SMOKE_PASSWORD，联调中，收尾后删除）。
-- [ ] `git init` + 首提交（keys.local.txt 已 gitignore；dev yml 里的 PG/163 口令是明文，注意别推到公开仓库）。
 - [x] ~~安卓 401→refresh 重放~~（RefreshAuthenticator 已实现）
 - [ ] 安卓装到模拟器，用冒烟账号联调本地服务端（8080 dev 实例已在跑）。
 - [ ] M1 后半：会话列表 UI / 多会话切换、人设金标集（100 条）评测。
