@@ -98,12 +98,33 @@ controller/ Auth,Chat(SSE),Conversation,User
 5. 安卓 `EncryptedSharedPreferences.create` 新签名用 `MasterKey` 对象；泛型匿名类需 source 11。
 6. **PS 5.1 读无 BOM 的 UTF-8 .ps1 按 GBK 解码**：行尾全角 `）`（EF BC 89）+ LF 是非法 GBK 序列，**换行被吞、下一行并入注释**——env-dev.ps1 的默认值行就这样静默失效。规则：所有 .ps1 必须存 **UTF-8 with BOM**（write/edit 工具产无 BOM 文件，编辑 ps1 后必须补 BOM）。
 
+## 图片理解 + 记忆徽标（已上线，commit e7f1dc7）
+
+P0 最后一块拼图，全栈打通并模拟器实测：
+
+| 环节 | 实现 | 实测 |
+|---|---|---|
+| 上传 | `POST /api/uploads`（multipart，jpg/png/webp/gif ≤5MB）→ 本地 `data/uploads/{uid}/{yyyyMM}/{uuid}.ext` | 3.5KB png → `{"url":"/uploads/2/...png"}` ✓ |
+| 回读 | `/uploads/**` 静态映射（UUID 文件名不可枚举；签名 URL 留 M4） | curl 200 / 字节一致 ✓ |
+| 推理 | `ChatSendDTO.imageUrl` → 最后一条 user 消息挂 Media（Spring AI 自动转 **base64 data URL**，本机开发无需公网回调地址）→ `qwen3-vl-plus`；vision 请求**不降级豆包**（角色模型不吃图） | 「帮我看看这张图」→ 橙圆+蓝三角描述准确、保持知晚文风 ✓ |
+| 落库 | `message.kind='image'` + `content_meta={"image":url}`（历史同步可回显）；assistant meta 记 `route:'vision'` | id74/75 查询确认 ✓ |
+| 安卓 | 📎 → PhotoPicker → **端侧压缩**（长边≤1280、JPEG≤500KB）→ 上传 → 流式；自写 NetImage（LruCache+tag 防错位），未引 Glide | 模拟器选图发送，视觉回复上屏 ✓ |
+| 徽标 | SSE `memory_ref` → 流式气泡上方「◈ 想起 N 件事」（琥珀 glow） | 英文问考试 → 召回中文记忆 + 徽标点亮 ✓ |
+| 衰减 | `MemoryDecayJob` 每日 04:30 `heat *= 0.995`（pinned 豁免，地板 0.01） | 编译+测试通过，cron 待自然触发 |
+
+顺手修的坑：
+- **memory_ref 载荷是 JSON 数组**，安卓旧代码统一 `getAsJsonObject()` 解析 → 「协议解析失败」上屏。改为按事件分支解析。
+- **Spring AI audio/image 家族自动装配**：`spring.ai.model.embedding=openai` 会连带装配 audio.speech（api-key 为空直接炸整个上下文，测试 17/17 全挂）。显式 `chat/embedding=openai`，audio/image/moderation=none。
+- 账号 DashScope compatible-mode **没有 qwen-vl-plus/qwen-vl-max**（404 Model not exist），实测可用 `qwen3-vl-plus`。
+- AVD 丢失后用 480 字节的 config.ini 手建（system-images/android-36/google_apis/x86_64 + pixel_8）。
+
 ## 待办 / 需你侧动作
 - [x] **Ark 控制台激活豆包模型**：已激活（2026-12-06）。实际可用版本 `doubao-seed-character-251128`，验证脚本 `scripts/check-ark.ps1`。
 - [x] `git init` + 首提交：**已推送** https://gitee.com/winterFly/glimmer （`keys.local.txt` gitignore，密钥审计干净）。
 - [ ] 记忆条目**拆分粒度**观察：qwen 倾向把多事实压成 1 条 summary（关键词全但单条长）；金标集阶段调 extraction prompt。
 - [ ] care MVP 只走"下次打开可见"；实时推送（Android 前台服务/WebSocket）等 M4。
-- [ ] `memory_item.heat` 衰减定时任务（decay_daily 配置就位，逻辑未写——M2 收尾）。
+- [x] ~~`memory_item.heat` 衰减定时任务~~（MemoryDecayJob 每日 04:30，e7f1dc7）
+- [ ] 图片理解 M2 增强：对视觉描述二次 embed 入记忆（现在图片内容不进长期记忆，只留 caption）；/uploads 签名 URL 鉴权（M4 与域名收紧一起做）。
 - [ ] 注册全链路 E2E：需能读 163 邮箱验证码；当前用 `tools/MkUser.java` 直插了一个已知密码用户 `smoke-winterfly@163.com`（密码见 keys.local.txt 的 SMOKE_PASSWORD，联调中，收尾后删除）。
 - [x] ~~安卓 401→refresh 重放~~（RefreshAuthenticator 已实现）
 - [x] ~~安卓装到模拟器联调~~（三人格 APK 已装 emulator-5554）
