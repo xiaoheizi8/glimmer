@@ -166,6 +166,12 @@ glimmer:
     cooldown-after-ignores: 3      # 连续 N 次未回复 → 冷却
     cooldown-days: 7
     min-trigger-score: 0.55        # 触发打分低于此值不进生成
+  knowledge:
+    # 陪伴领域知识库 RAG（agentscope simple）：共享方法论，与用户记忆严格分权
+    enabled: true
+    top-k: 2
+    min-score: 0.45                # 宁缺毋滥：低分知识注入反而带偏语气
+    chunk-chars: 400
   crypto:
     aes-key: ${GLIMMER_AES_KEY:}   # AES-256-GCM，32 字节 Base64；生产必须注入
   voice:

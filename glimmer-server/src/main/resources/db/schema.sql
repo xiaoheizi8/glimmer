@@ -136,7 +136,7 @@ CREATE TABLE IF NOT EXISTS care_task (
     score        NUMERIC(5,4),           -- 触发打分结果，可追溯为什么发/不发
     due_at       TIMESTAMPTZ NOT NULL,
     status       VARCHAR(16) NOT NULL DEFAULT 'pending', -- pending/fired/skipped/cancelled/expired
-    result       VARCHAR(24),            -- sent/critic_blocked/quiet_hours/suppressed（观测用）
+    result       VARCHAR(48),            -- sent/suppressed:daily_cap/suppressed:ignored/critic_blocked:empty/graph_error（观测用）
     fired_at     TIMESTAMPTZ,
     last_error   TEXT,
     created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),

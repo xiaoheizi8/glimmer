@@ -21,6 +21,7 @@ public class GlimmerProperties {
     private Crypto crypto = new Crypto();
     private Voice voice = new Voice();
     private Upload upload = new Upload();
+    private Knowledge knowledge = new Knowledge();
 
     @Data
     public static class Persona {
@@ -57,6 +58,17 @@ public class GlimmerProperties {
         /** 本地存储根目录（量大后换对象存储，只换实现） */
         private String dir = "./data/uploads";
         private int maxMb = 10;
+    }
+
+    /** 陪伴领域知识库 RAG（agentscope simple）：共享领域知识，与用户长期记忆分库分权 */
+    @Data
+    public static class Knowledge {
+        private boolean enabled = true;
+        private String dir = "classpath:knowledge/*.md";
+        private int topK = 2;
+        /** 余弦相似度下限：陪伴知识宁缺毋滥，低分注入反而带偏语气 */
+        private double minScore = 0.45;
+        private int chunkChars = 400;
     }
 
     @Data

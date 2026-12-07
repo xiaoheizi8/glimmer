@@ -12,6 +12,7 @@ import cn.yzfy.glimmerserver.infra.llm.LlmMessage;
 import cn.yzfy.glimmerserver.service.ChatService;
 import cn.yzfy.glimmerserver.service.ConversationService;
 import cn.yzfy.glimmerserver.service.ContentModerationService;
+import cn.yzfy.glimmerserver.service.KnowledgeService;
 import cn.yzfy.glimmerserver.service.MemoryExtractService;
 import cn.yzfy.glimmerserver.service.MemoryRecallService;
 import cn.yzfy.glimmerserver.service.PersonaService;
@@ -37,6 +38,7 @@ public class ChatServiceImpl implements ChatService {
     private final PersonaService personaService;
     private final MemoryRecallService memoryRecallService;
     private final MemoryExtractService memoryExtractService;
+    private final KnowledgeService knowledgeService;
     private final ContentModerationService moderationService;
     private final UploadService uploadService;
     private final LlmGateway llmGateway;
@@ -78,9 +80,11 @@ public class ChatServiceImpl implements ChatService {
             sink.memoryRef(memories.size());
         }
 
-        // 4) 组装 prompt：system(persona+记忆+事实纪律) + 历史窗口（当前输入已在库中）
+        // 4) 组装 prompt：system(persona+记忆+知识+事实纪律) + 历史窗口（当前输入已在库中）
         List<LlmMessage> msgs = new ArrayList<>();
-        msgs.add(LlmMessage.system(buildSystemPrompt(conv.getPersonaCode(), memories, hasImage)));
+        msgs.add(LlmMessage.system(buildSystemPrompt(
+                conv.getPersonaCode(), memories, knowledgeService.retrieve(
+                        dto.getContent(), props.getKnowledge().getTopK()), hasImage)));
         for (ConversationService.PlainMessage pm :
                 conversationService.decryptedContext(conv.getId(), props.getChat().getHistoryWindow())) {
             msgs.add(new LlmMessage(pm.role(), pm.content()));
@@ -150,12 +154,19 @@ public class ChatServiceImpl implements ChatService {
                 pt.get(), ct.get(), (System.nanoTime() - start) / 1_000_000));
     }
 
-    private String buildSystemPrompt(String personaCode, List<String> memories, boolean vision) {
+    private String buildSystemPrompt(String personaCode, List<String> memories, List<String> knowledge, boolean vision) {
         StringBuilder sb = new StringBuilder(personaService.getSystemPrompt(personaCode));
         if (memories != null && !memories.isEmpty()) {
             sb.append("\n\n关于这位用户的长期记忆（自然地体现，不要逐条复述）：\n");
             for (String m : memories) {
                 sb.append("◈ ").append(m).append('\n');
+            }
+        }
+        if (knowledge != null && !knowledge.isEmpty()) {
+            sb.append(KNOWLEDGE_RULES).append('\n');
+            for (int i = 0; i < knowledge.size(); i++) {
+                sb.append("〔知识").append(i + 1).append("〕")
+                        .append(abbrev(knowledge.get(i), 380)).append('\n');
             }
         }
         sb.append(FACTUALITY);
@@ -164,6 +175,16 @@ public class ChatServiceImpl implements ChatService {
         }
         return sb.toString();
     }
+
+    private static String abbrev(String s, int max) {
+        s = s.replaceAll("\\s+", " ").trim();
+        return s.length() > max ? s.substring(0, max) + "…" : s;
+    }
+
+    /** 知识只作方法参考，防止模型把方法论当用户事实或照本宣科 */
+    private static final String KNOWLEDGE_RULES = """
+
+            【陪伴知识】以下是通用的陪伴方法，仅供你把握分寸；不是这位用户的情况，绝不复述条文本身，融进自然回应里：""";
 
     /** 幻觉纪律：陪伴场景里编造"用户说过的话"比冷漠更伤信任（care 链路同款，三处保持一致） */
     private static final String FACTUALITY = """
