@@ -41,6 +41,8 @@ public class VerificationCodeServiceImpl implements VerificationCodeService {
         String code = String.format("%06d", random.nextInt(1_000_000));
         codes.put(guardKey, code);
         resendGuard.put(guardKey, Boolean.TRUE);
+        // 仅 DEBUG 级输出（生产 log level=INFO 不可见）：本地 E2E 取码用
+        log.debug("code issued {} scene={} -> {}", code, scene, email);
         mailService.sendCode(email, code, scene);
     }
 

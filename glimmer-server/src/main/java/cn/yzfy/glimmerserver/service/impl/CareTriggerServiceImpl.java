@@ -4,10 +4,12 @@ import cn.yzfy.glimmerserver.config.GlimmerProperties;
 import cn.yzfy.glimmerserver.entity.CareTask;
 import cn.yzfy.glimmerserver.entity.Conversation;
 import cn.yzfy.glimmerserver.entity.Message;
+import cn.yzfy.glimmerserver.entity.UserSetting;
 import cn.yzfy.glimmerserver.infra.llm.LlmChatRequest;
 import cn.yzfy.glimmerserver.infra.llm.LlmGateway;
 import cn.yzfy.glimmerserver.infra.llm.LlmMessage;
 import cn.yzfy.glimmerserver.mapper.CareTaskMapper;
+import cn.yzfy.glimmerserver.mapper.UserSettingMapper;
 import cn.yzfy.glimmerserver.service.CareTriggerService;
 import cn.yzfy.glimmerserver.service.ConversationService;
 import cn.yzfy.glimmerserver.service.KnowledgeService;
@@ -66,6 +68,7 @@ public class CareTriggerServiceImpl implements CareTriggerService {
     private static final String K_RESULT = "result";   // sent / 各类 skip 原因
 
     private final CareTaskMapper careTaskMapper;
+    private final UserSettingMapper userSettingMapper;
     private final ConversationService conversationService;
     private final MemoryRecallService memoryRecallService;
     private final KnowledgeService knowledgeService;
@@ -144,11 +147,28 @@ public class CareTriggerServiceImpl implements CareTriggerService {
                 K_MEMORIES, replace, K_TIPS, replace, K_TEXT, replace,
                 K_MODEL, replace, K_RESULT, replace));
 
-        // 1) 频控闸门：日限 + 上次被忽略冷却
+        // 1) 频控闸门：用户级开关/静默/日限（user_setting 优先，缺省走全局配置）+ 上次被忽略冷却
         graph.addNode("gate", AsyncNodeAction.node_async(state -> {
             Conversation conv = state.<Conversation>value(K_CONV).orElseThrow();
             Long userId = conv.getUserId();
-            if (careTaskMapper.countFiredToday(userId) >= props.getCare().getMaxPerDay()) {
+            UserSetting us = userSettingMapper.selectById(userId);
+            if (us != null && Boolean.FALSE.equals(us.getCareEnabled())) {
+                return Map.of(K_GATE, "skip", K_RESULT, "suppressed:user_off");
+            }
+            if (us != null && us.getQuietStart() != null && us.getQuietEnd() != null) {
+                LocalTime now = LocalTime.now(SH);
+                LocalTime qs = us.getQuietStart();
+                LocalTime qe = us.getQuietEnd();
+                boolean quiet = qs.compareTo(qe) <= 0
+                        ? !now.isBefore(qs) && now.isBefore(qe)          // 同日段 22:30-08:00 跨天时 qs>qe
+                        : !now.isBefore(qs) || now.isBefore(qe);         // 跨午夜段
+                if (quiet) {
+                    return Map.of(K_GATE, "skip", K_RESULT, "suppressed:quiet_hours");
+                }
+            }
+            int maxPerDay = us != null && us.getMaxCarePerDay() != null
+                    ? us.getMaxCarePerDay() : props.getCare().getMaxPerDay();
+            if (careTaskMapper.countFiredToday(userId) >= maxPerDay) {
                 return Map.of(K_GATE, "skip", K_RESULT, "suppressed:daily_cap");
             }
             if (Boolean.TRUE.equals(careTaskMapper.lastCareIgnored(userId))) {

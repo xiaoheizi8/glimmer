@@ -153,13 +153,34 @@
             <groupId>io.agentscope</groupId>
             <artifactId>agentscope-extensions-rag-simple</artifactId>
             <exclusions>
-                <exclusion><groupId>io.agentscope</groupId><artifactId>agentscope-extensions-model-dashscope</artifactId></exclusion>
-                <exclusion><groupId>io.agentscope</groupId><artifactId>agentscope-extensions-model-ollama</artifactId></exclusion>
-                <exclusion><groupId>com.alibaba</groupId><artifactId>dashscope-sdk-java</artifactId></exclusion>
-                <exclusion><groupId>com.openai</groupId><artifactId>openai-java</artifactId></exclusion>
-                <exclusion><groupId>io.qdrant</groupId><artifactId>client</artifactId></exclusion>
-                <exclusion><groupId>io.milvus</groupId><artifactId>*</artifactId></exclusion>
-                <exclusion><groupId>co.elastic.clients</groupId><artifactId>*</artifactId></exclusion>
+                <exclusion>
+                    <groupId>io.agentscope</groupId>
+                    <artifactId>agentscope-extensions-model-dashscope</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>io.agentscope</groupId>
+                    <artifactId>agentscope-extensions-model-ollama</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>com.alibaba</groupId>
+                    <artifactId>dashscope-sdk-java</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>com.openai</groupId>
+                    <artifactId>openai-java</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>io.qdrant</groupId>
+                    <artifactId>client</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>io.milvus</groupId>
+                    <artifactId>*</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>co.elastic.clients</groupId>
+                    <artifactId>*</artifactId>
+                </exclusion>
             </exclusions>
         </dependency>
 

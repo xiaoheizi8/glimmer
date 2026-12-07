@@ -26,6 +26,17 @@ public interface MemoryItemMapper extends BaseMapper<MemoryItem> {
     List<MemoryItem> searchTop(@Param("userId") Long userId, @Param("vec") String vec,
                                @Param("topK") int topK, @Param("minHeat") double minHeat);
 
+    /** 管理页搜索：同 searchTop 但携带展示列（不筛热度，用户自己的记忆全可见）。 */
+    @Select("SELECT id, user_id, modality, summary_enc, keywords_enc, tags, heat, pinned, "
+            + "occurred_at, created_at, "
+            + "1 - (embedding <=> #{vec}::text::vector) AS score "
+            + "FROM memory_item "
+            + "WHERE user_id = #{userId} AND embedding IS NOT NULL "
+            + "ORDER BY embedding <=> #{vec}::text::vector "
+            + "LIMIT #{topK}")
+    List<MemoryItem> searchForManage(@Param("userId") Long userId, @Param("vec") String vec,
+                                     @Param("topK") int topK);
+
     /** 每日热度衰减（时间遗忘曲线；pinned 与地板值 0.01 以下不动，24h 内被召回过的豁免一轮）。 */
     @Update("UPDATE memory_item SET heat = GREATEST(0.01, heat * #{factor}) "
             + "WHERE pinned = false AND heat > 0.0101 "

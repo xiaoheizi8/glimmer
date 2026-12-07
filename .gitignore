@@ -35,3 +35,5 @@ tools/q-*.sql
 
 tools/ui-*.png
 tools/vl.json
+
+**/tools/q-*.sql

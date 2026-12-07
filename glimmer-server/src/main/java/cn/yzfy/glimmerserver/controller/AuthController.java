@@ -11,8 +11,11 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -44,5 +47,19 @@ public class AuthController {
     @PostMapping("/refresh")
     public R<TokenPairVO> refresh(@RequestBody @Valid RefreshDTO dto) {
         return R.ok(authService.refresh(dto));
+    }
+
+    @PostMapping("/password/reset")
+    public R<Void> resetPassword(@RequestBody @Valid cn.yzfy.glimmerserver.dto.ResetPasswordDTO dto) {
+        authService.resetPassword(dto);
+        return R.ok();
+    }
+
+    /** 登出：吊销 Authorization 里的 access 与 body 里的 refresh。 */
+    @PostMapping("/logout")
+    public R<Void> logout(@RequestHeader(value = "Authorization", required = false) String authorization,
+                          @RequestBody(required = false) Map<String, String> body) {
+        authService.logout(authorization, body == null ? null : body.get("refreshToken"));
+        return R.ok();
     }
 }

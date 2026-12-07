@@ -176,6 +176,8 @@ glimmer:
     aes-key: ${GLIMMER_AES_KEY:}   # AES-256-GCM，32 字节 Base64；生产必须注入
   voice:
     tts:
-      provider-url: ${GLIMMER_TTS_URL:}   # Qwen-Audio-3.1-TTS-Flash（SAA 引入后可走原生流式）
-      api-key: ${GLIMMER_TTS_API_KEY:}
+      provider-url: ${GLIMMER_TTS_URL:}   # 空=默认百炼 wss://dashscope.aliyuncs.com/api-ws/v1/inference
+      api-key: ${GLIMMER_TTS_API_KEY:${GLIMMER_QWEN_API_KEY:}}   # realtime TTS 与 Qwen 同 key
+      model: qwen3-tts-flash-realtime
+      voice: ${GLIMMER_TTS_VOICE:Cherry}
       price-per-10k-chars: 0.2

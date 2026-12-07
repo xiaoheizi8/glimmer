@@ -132,6 +132,8 @@ public class GlimmerProperties {
         public static class Tts {
             private String providerUrl = "";
             private String apiKey = "";
+            private String model = "qwen3-tts-flash-realtime";
+            private String voice = "Cherry";
             private double pricePer10kChars = 0.2;
         }
     }

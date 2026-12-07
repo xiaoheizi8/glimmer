@@ -39,6 +39,39 @@ public final class PgText {
         return sb.append(']').toString();
     }
 
+    /** text[] 字面量反解析（支持 \" 与 \\ 转义）；解析失败返回空表。 */
+    public static java.util.List<String> parseTextArray(String literal) {
+        if (literal == null || literal.length() < 2) {
+            return java.util.List.of();
+        }
+        String s = literal.trim();
+        if (!s.startsWith("{") || !s.endsWith("}")) {
+            return java.util.List.of();
+        }
+        String body = s.substring(1, s.length() - 1);
+        if (body.isEmpty()) {
+            return java.util.List.of();
+        }
+        java.util.List<String> out = new java.util.ArrayList<>();
+        StringBuilder cur = new StringBuilder();
+        boolean inQuote = false;
+        for (int i = 0; i < body.length(); i++) {
+            char c = body.charAt(i);
+            if (c == '\\' && i + 1 < body.length()) {
+                cur.append(body.charAt(++i));
+            } else if (c == '"') {
+                inQuote = !inQuote;
+            } else if (c == ',' && !inQuote) {
+                out.add(cur.toString());
+                cur.setLength(0);
+            } else {
+                cur.append(c);
+            }
+        }
+        out.add(cur.toString());
+        return out;
+    }
+
     public static String sha256Hex(String s) {
         try {
             byte[] d = MessageDigest.getInstance("SHA-256").digest(s.getBytes(StandardCharsets.UTF_8));

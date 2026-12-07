@@ -56,6 +56,37 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override
+    public void resetPassword(cn.yzfy.glimmerserver.dto.ResetPasswordDTO dto) {
+        if (!codeService.verify(dto.getEmail(), "reset", dto.getCode())) {
+            throw BizException.of(ErrorCode.CODE_INVALID);
+        }
+        AppUser u = findByEmail(dto.getEmail());
+        if (u == null) {
+            throw new BizException(ErrorCode.LOGIN_FAILED, "该邮箱未注册");
+        }
+        AppUser upd = new AppUser();
+        upd.setId(u.getId());
+        upd.setPasswordHash(ENCODER.encode(dto.getNewPassword()));
+        userMapper.updateById(upd);
+        // 重置密码后旧 token 全部作废（按 uid 吊销到自然过期）
+        tokenService.revokeAllForUser(u.getId());
+        log.info("password reset uid={}", u.getId());
+    }
+
+    @Override
+    public void logout(String accessToken, String refreshToken) {
+        if (accessToken != null && accessToken.startsWith("Bearer ")) {
+            accessToken = accessToken.substring(7);
+        }
+        if (accessToken != null && !accessToken.isBlank()) {
+            tokenService.revoke(accessToken);
+        }
+        if (refreshToken != null && !refreshToken.isBlank()) {
+            tokenService.revoke(refreshToken);
+        }
+    }
+
+    @Override
     @Transactional
     public TokenPairVO register(RegisterDTO dto) {
         if (!codeService.verify(dto.getEmail(), "register", dto.getCode())) {

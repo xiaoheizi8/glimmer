@@ -15,6 +15,12 @@ public interface AuthService {
 
     void sendResetCode(String email);
 
+    /** 验证码重置密码；成功后旧 token 全部失效（端侧需重新登录）。 */
+    void resetPassword(cn.yzfy.glimmerserver.dto.ResetPasswordDTO dto);
+
+    /** 登出：吊销当前 access + refresh（无 Redis 模式为端侧清 token 的语义端点）。 */
+    void logout(String accessToken, String refreshToken);
+
     TokenPairVO register(RegisterDTO dto);
 
     TokenPairVO login(LoginDTO dto);
