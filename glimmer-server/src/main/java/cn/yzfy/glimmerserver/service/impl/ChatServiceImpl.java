@@ -15,6 +15,7 @@ import cn.yzfy.glimmerserver.service.ContentModerationService;
 import cn.yzfy.glimmerserver.service.MemoryExtractService;
 import cn.yzfy.glimmerserver.service.MemoryRecallService;
 import cn.yzfy.glimmerserver.service.PersonaService;
+import cn.yzfy.glimmerserver.service.UploadService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -37,18 +38,31 @@ public class ChatServiceImpl implements ChatService {
     private final MemoryRecallService memoryRecallService;
     private final MemoryExtractService memoryExtractService;
     private final ContentModerationService moderationService;
+    private final UploadService uploadService;
     private final LlmGateway llmGateway;
     private final GlimmerProperties props;
 
     @Override
     public void streamChat(Long userId, ChatSendDTO dto, ChatStreamSink sink) {
         long start = System.nanoTime();
+
+        // 0) 附件校验（有图必须能解析到真实文件，否则 400）
+        String imageAbs = null;
+        boolean hasImage = dto.getImageUrl() != null && !dto.getImageUrl().isBlank();
+        if (hasImage) {
+            imageAbs = uploadService.resolveAbsPath(dto.getImageUrl());
+            if (imageAbs == null) {
+                throw BizException.of(ErrorCode.PARAM_ERROR);
+            }
+        }
+
         Conversation conv = conversationService.ensureConversation(
                 userId, dto.getConversationId(), dto.getContent(), "chat", dto.getPersonaCode());
 
-        // 1) 用户消息落库（密文 + 幂等）
+        // 1) 用户消息落库（密文 + 幂等；图片 URL 进 meta 供历史回显）
+        Map<String, Object> userMeta = hasImage ? Map.of("image", dto.getImageUrl()) : null;
         Message userMsg = conversationService.appendUserMessage(
-                conv, dto.getContent(), dto.getClientMsgId(), "text");
+                conv, dto.getContent(), dto.getClientMsgId(), hasImage ? "image" : "text", userMeta);
         sink.meta(conv.getId(), userMsg.getId());
 
         // 2) 输入审核
@@ -57,7 +71,7 @@ public class ChatServiceImpl implements ChatService {
             return;
         }
 
-        // 3) 记忆召回（M1 noop，M2 起有真数据）
+        // 3) 记忆召回（有图时用配文做查询；图片内容进库放 M2 后半：对视觉描述再 embed）
         List<String> memories = memoryRecallService.recall(
                 userId, dto.getContent(), props.getMemory().getTopK());
         if (!memories.isEmpty()) {
@@ -71,10 +85,25 @@ public class ChatServiceImpl implements ChatService {
                 conversationService.decryptedContext(conv.getId(), props.getChat().getHistoryWindow())) {
             msgs.add(new LlmMessage(pm.role(), pm.content()));
         }
+        // 最后一条 user 消息挂上图片（历史里的旧图以文字占位，不重复送视觉 token）
+        if (hasImage && !msgs.isEmpty()) {
+            int last = msgs.size() - 1;
+            LlmMessage lm = msgs.get(last);
+            if ("user".equals(lm.role())) {
+                msgs.set(last, LlmMessage.userWithImage(lm.content(), imageAbs));
+            }
+        }
 
-        String routeReason = dto.getContent().length() <= props.getRouting().getChitchatMaxChars()
-                ? "chitchat" : "default";
-        LlmChatRequest req = new LlmChatRequest(null, null, msgs, routeReason, userId, conv.getId());
+        String routeReason;
+        String model = null;
+        if (hasImage) {
+            routeReason = "vision";
+            model = props.getChat().getVisionModel();
+        } else {
+            routeReason = dto.getContent().length() <= props.getRouting().getChitchatMaxChars()
+                    ? "chitchat" : "default";
+        }
+        LlmChatRequest req = new LlmChatRequest(model, null, msgs, routeReason, userId, conv.getId());
 
         // 5) 流式推理 -> 透传 SSE；结束后助手消息落库
         StringBuilder acc = new StringBuilder();

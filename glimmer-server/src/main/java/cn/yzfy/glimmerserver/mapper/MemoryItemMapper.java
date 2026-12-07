@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
 
 import java.util.List;
 
@@ -24,4 +25,9 @@ public interface MemoryItemMapper extends BaseMapper<MemoryItem> {
             + "LIMIT #{topK}")
     List<MemoryItem> searchTop(@Param("userId") Long userId, @Param("vec") String vec,
                                @Param("topK") int topK, @Param("minHeat") double minHeat);
+
+    /** 每日热度衰减（时间遗忘曲线；pinned 与地板值 0.01 以下不动）。 */
+    @Update("UPDATE memory_item SET heat = GREATEST(0.01, heat * #{factor}) "
+            + "WHERE pinned = false AND heat > 0.0101")
+    int decayAll(@Param("factor") double factor);
 }

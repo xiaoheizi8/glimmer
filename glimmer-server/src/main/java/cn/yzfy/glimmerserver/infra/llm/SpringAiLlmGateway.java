@@ -93,6 +93,9 @@ public class SpringAiLlmGateway implements LlmGateway {
     }
 
     private Target otherOf(Target t, LlmChatRequest request) {
+        if ("vision".equals(request.routeReason())) {
+            return null;   // 豆包角色模型不吃图：视觉请求不降级
+        }
         if ("doubao".equals(t.provider())) {
             return qwen(request);
         }
@@ -232,7 +235,7 @@ public class SpringAiLlmGateway implements LlmGateway {
         List<Message> messages = request.messages().stream().map(m -> switch (m.role()) {
             case "system" -> (Message) new SystemMessage(m.content());
             case "assistant" -> new AssistantMessage(m.content());
-            default -> new UserMessage(m.content());
+            default -> toUser(m);
         }).toList();
         OpenAiChatOptions.Builder opts = OpenAiChatOptions.builder();
         // 模型/温度显式落进 Prompt：不依赖 starter 默认项合并语义（2.x 行为已变）
@@ -242,6 +245,39 @@ public class SpringAiLlmGateway implements LlmGateway {
             opts.temperature(temp);
         }
         return new Prompt(messages, opts.build());
+    }
+
+    /** 带图消息 → OpenAI 兼容多模态（Spring AI 将本地文件转 base64 data URL，DashScope qwen-vl 接受）。 */
+    private Message toUser(LlmMessage m) {
+        if (m.mediaUrl() == null) {
+            return new UserMessage(m.content());
+        }
+        try {
+            org.springframework.core.io.FileSystemResource res =
+                    new org.springframework.core.io.FileSystemResource(m.mediaUrl());
+            org.springframework.util.MimeType mime = mimeOf(m.mediaUrl());
+            return UserMessage.builder()
+                    .text(m.content() == null || m.content().isBlank() ? "看看这张图" : m.content())
+                    .media(new org.springframework.ai.content.Media(mime, res))
+                    .build();
+        } catch (Exception e) {
+            log.warn("media attach failed, degrade to text-only: {}", e.toString());
+            return new UserMessage(m.content());
+        }
+    }
+
+    private static org.springframework.util.MimeType mimeOf(String path) {
+        String p = path.toLowerCase();
+        if (p.endsWith(".png")) {
+            return org.springframework.util.MimeTypeUtils.IMAGE_PNG;
+        }
+        if (p.endsWith(".webp")) {
+            return org.springframework.util.MimeType.valueOf("image/webp");
+        }
+        if (p.endsWith(".gif")) {
+            return org.springframework.util.MimeTypeUtils.IMAGE_GIF;
+        }
+        return org.springframework.util.MimeTypeUtils.IMAGE_JPEG;
     }
 
     private void capture(ChatResponse resp, AtomicReference<Integer> pt,

@@ -20,6 +20,7 @@ public class GlimmerProperties {
     private Care care = new Care();
     private Crypto crypto = new Crypto();
     private Voice voice = new Voice();
+    private Upload upload = new Upload();
 
     @Data
     public static class Persona {
@@ -47,6 +48,15 @@ public class GlimmerProperties {
         /** 网关默认模型/温度：Spring AI 2.x 不再把 starter options 合并进运行时 Prompt，收敛到 glimmer 自有配置 */
         private String defaultModel = "qwen-plus";
         private Double defaultTemperature = 0.8;
+        /** 带图消息走视觉模型（DashScope compatible-mode 支持 base64 data URL；账号实测 qwen3-vl-plus） */
+        private String visionModel = "qwen3-vl-plus";
+    }
+
+    @Data
+    public static class Upload {
+        /** 本地存储根目录（量大后换对象存储，只换实现） */
+        private String dir = "./data/uploads";
+        private int maxMb = 10;
     }
 
     @Data

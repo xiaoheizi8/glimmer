@@ -73,6 +73,12 @@ public class ConversationServiceImpl implements ConversationService {
 
     @Override
     public Message appendUserMessage(Conversation conv, String content, String clientMsgId, String kind) {
+        return appendUserMessage(conv, content, clientMsgId, kind, null);
+    }
+
+    @Override
+    public Message appendUserMessage(Conversation conv, String content, String clientMsgId,
+                                     String kind, Map<String, Object> meta) {
         if (clientMsgId != null && !clientMsgId.isBlank()) {
             Message exist = messageMapper.selectOne(Wrappers.<Message>lambdaQuery()
                     .eq(Message::getConversationId, conv.getId())
@@ -86,7 +92,7 @@ public class ConversationServiceImpl implements ConversationService {
         m.setRole("user");
         m.setKind(kind == null ? "text" : kind);
         m.setContentEnc(cryptoService.encrypt(content));
-        m.setContentMeta(new HashMap<>());
+        m.setContentMeta(meta == null ? new HashMap<>() : new HashMap<>(meta));
         m.setClientMsgId(clientMsgId == null || clientMsgId.isBlank() ? null : clientMsgId);
         try {
             messageMapper.insert(m);

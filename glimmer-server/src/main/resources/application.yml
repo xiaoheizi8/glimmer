@@ -72,7 +72,12 @@ spring:
   # 模型名以厂商控制台实际在售为准（选型文档 §5-1），全部可环境变量覆盖
   ai:
     model:
+      chat: openai                 # 显式声明，避免 audio 家族被自动装配（空 key 会炸上下文）
       embedding: openai            # Spring AI 默认 none，text-embedding-v3 需显式开启
+      audio.transcription: none
+      audio.speech: none
+      image: none
+      moderation: none
     openai:
       api-key: ${GLIMMER_QWEN_API_KEY:}
       # Spring AI 2.1 起 openai-java SDK 把 base-url 视作含版本段的完整根（SDK 直接拼 /chat/completions）
@@ -128,6 +133,10 @@ glimmer:
     first-token-timeout-seconds: 15
     default-model: ${GLIMMER_QWEN_MODEL:qwen-plus}
     default-temperature: 0.8
+    vision-model: ${GLIMMER_VISION_MODEL:qwen3-vl-plus}   # 带图消息走视觉模型（账号实测：老 vl-plus/max 已不存在）
+  upload:
+    dir: ${GLIMMER_UPLOAD_DIR:./data/uploads}
+    max-mb: 5                      # 与 multipart 限制一致（端侧压缩到 ≤500KB，此为硬上限）
   provider:
     doubao:
       api-key: ${GLIMMER_DOUBAO_API_KEY:}

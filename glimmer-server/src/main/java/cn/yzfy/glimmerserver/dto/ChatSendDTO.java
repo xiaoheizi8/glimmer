@@ -20,4 +20,8 @@ public class ChatSendDTO {
     /** 人格 code（listener/analyst/healer）；仅新会话生效，空则用默认 */
     @Size(max = 32)
     private String personaCode;
+
+    /** 聊天附件图片（/api/uploads 返回的相对 URL）；非空走视觉模型 */
+    @Size(max = 200)
+    private String imageUrl;
 }

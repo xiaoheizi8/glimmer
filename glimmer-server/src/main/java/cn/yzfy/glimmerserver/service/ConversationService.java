@@ -26,6 +26,10 @@ public interface ConversationService {
     /** 用户消息落库；clientMsgId 重复时幂等返回已存行。 */
     Message appendUserMessage(Conversation conv, String content, String clientMsgId, String kind);
 
+    /** 带 meta（图片消息存 {"image": "/uploads/..."}，历史同步可回显） */
+    Message appendUserMessage(Conversation conv, String content, String clientMsgId,
+                              String kind, java.util.Map<String, Object> meta);
+
     /** 助手消息落库（meta 明文：model/token/延迟/路由）。 */
     Message appendAssistantMessage(Conversation conv, String content, Map<String, Object> meta, String kind);
 

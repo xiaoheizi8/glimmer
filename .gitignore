@@ -22,3 +22,16 @@ sse-out*.txt
 # ---- 绯荤粺 ----
 Thumbs.db
 desktop.ini
+
+# 聊天图片本地存储（用户数据，不进库）
+glimmer-server/data/
+
+# 本地调试产物（token/截图/临时 SQL 一律不进库）
+smoke.token
+tools/*.png
+tools/sse-*.txt
+tools/chat-*.json
+tools/q-*.sql
+
+tools/ui-*.png
+tools/vl.json
