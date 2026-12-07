@@ -163,6 +163,40 @@ P0 最后一块拼图，全栈打通并模拟器实测：
 - 安卓：`ConversationsActivity`（标题+人格+条数+相对时间「今天 12:43 / 昨天 / N 天前」），聊天页右上「☰ 对话」入口、「＋ 新对话」直达空态。实测链路：新建 → 空态欢迎 → 首条消息落新会话（id=17，count=2）→ 列表刷新可见。
 - 安卓仓 `D:\workspace\java\gw` 已 git init 并完成首提交（81 文件，日志/local.properties 已排除）；**远端仓库地址待你定**（建议 Gitee 私有仓，别和 glimmer-server 混在一个仓）。
 
+## 功能收尾波（M2/M3 全量上线，2026-12-07，服务端 4d34f8c + 0a22222，安卓 a0a6c2b）
+
+PRD 剩余功能全部开发完（人设金标集评测按要求后置）。**回归测试 17/17 绿**。
+
+### 账号闭环
+- 忘记密码：`POST /api/auth/password/reset`（scene=reset 验证码 + 新密码）；重置后 `revokedBefore` 全端下线（已 E2E）。
+- 登出：`POST /api/auth/logout` 吊销 access(jti)+refresh；实测安卓登出后旧 token `/api/user/me` → 401 ✓。
+- 安卓：登录页「忘记密码？」→ `ResetPasswordActivity`（找回微光）；⋯菜单/设置页双登出入口（带确认）。
+
+### 记忆管理（安卓 `MemoriesActivity`）
+- `GET /api/memories`、`GET /api/memories/search?q=&topK=`、`POST /api/memories/{id}/pin`、`DELETE /api/memories/{id}`（R 信封 + VO，解密走 CryptoService）。
+- 实测：列表（钉住📌/模态标签/热度日期）、语义搜索（相似度%角标）、长按菜单钉住/删除（删除二次确认）。
+
+### 设置（安卓 `SettingsActivity`）
+- `GET/PUT /api/settings`：默认人格 chips、主动关怀开关、免打扰时段（跨午夜正确）、每日上限步进器。
+- care 闸门升级为用户级优先：`suppressed:user_off / quiet_hours / daily_cap`（user_off 已实测落 care_task）。
+- 人格一致性：PUT settings 同步 `app_user.persona_code`（聊天页 /me 初选）；语音缺省人格也读 app_user。
+
+### 账单（安卓 `BillingActivity`）
+- `GET /api/billing/summary?from=&to=`（≤92 天窗口，按天×provider×kind 聚合）。实测：90 次调用 / 6.4w tokens / doubao·qwen 明细。
+- 已知：单价未配置 → 预估成本 ≈0（上线前在配置里补 `costPer1k`）。
+
+### 语音通话（协议 v1，双端上线）
+- 服务端：`/ws/voice?token=`（**@EnableWebSocket 必须**）；上行 say/cancel，下行 meta/delta(t)/sentence(t)/audio_begin(seq)/done(totalMs)/error(msg) + **二进制 PCM16 mono 24000**。
+- TTS = DashScope **Qwen3-TTS-Flash-Realtime**（OpenAI-Realtime 事件协议：session.update→input_text_buffer.append/commit→response.audio.delta base64；用 `tools/TtsWirePeek.java` 裸 JDK WS 探明）。**reactor-netty WS 客户端在本机收不到入站事件**，改 `java.net.http.WebSocket` + Flux.create 桥接。
+- 管线：LLM 流按句切（≥8 字，40 字软切逗号兜底）→ **句级并行合成、按序播放**（SentenceAudio 队列）→ 首包 `firstDelta≈0.8s / firstAudio≈1.4s`。
+- barge-in：`Turn.cancel()`（llm dispose + 队列 dispose + 清）→ 服务端 **76ms** 收尾，半句落库 `content_meta.barge_in=true`（已实测）；安卓端同时 `AudioTrack.pause+flush` 立即静音。
+- 安卓 `VoiceActivity`：okhttp WebSocket（`VoiceWsClient`）+ AudioTrack MODE_STREAM 24000 阻塞写自然节流 + 双向字幕流式 + 「🛑 打断」；实测接通/长故事流播/打断「好，你说」全链路 ✓。一期 ASR 端侧（文本即说话），后续接 SpeechRecognizer 不改管线。
+- voice 会话复用同一活跃线程（0a22222），不再每轮新开会话。
+
+### 调试工具（glimmer-server/tools，均已入库）
+- `VoiceWsPeek.java`：单文件 JDK WS 端到端（首包耗时/帧数/barge 模式）；`TtsWirePeek.java`：DashScope 协议探针。
+- 教训固化：**PowerShell 文本 cmdlet 绝不往返改 .java**（BOM/GBK 损坏），统一走编辑器工具。
+
 ## 待办 / 需你侧动作
 - [x] **Ark 控制台激活豆包模型**：已激活（2026-12-06）。实际可用版本 `doubao-seed-character-251128`，验证脚本 `scripts/check-ark.ps1`。
 - [x] `git init` + 首提交：**已推送** https://gitee.com/winterFly/glimmer （`keys.local.txt` gitignore，密钥审计干净）。
@@ -173,7 +207,10 @@ P0 最后一块拼图，全栈打通并模拟器实测：
 - [x] ~~注册全链路 E2E~~（用户 2026-12-07 用 spring_dev_ljw@163.com 真实收码验证通过；smoke 用户 uid=2 暂留作回归数据，上线前清理）。
 - [x] ~~安卓 401→refresh 重放~~（RefreshAuthenticator 已实现）
 - [x] ~~安卓装到模拟器联调~~（三人格 APK 已装 emulator-5554）
-- [ ] M1 后半：会话列表 UI / 多会话切换、人设金标集（100 条）评测。
+- [x] ~~M1 后半：会话列表 UI / 多会话切换~~（已上线）；~~忘记密码/登出、记忆管理、设置、账单、语音通话页~~（2026-12-07 收尾波全部完成，见上节）。
+- [ ] 人设金标集（100 条）评测（用户要求后置）。
+- [ ] 账单单价配置（现 cost_est=0）；语音首包继续压（TTS 连接复用/预热，目标 text→firstAudio ≤800ms）。
+- [ ] 安卓仓远端待定：本地已提交 a0a6c2b，无 remote（建议 Gitee 私有仓与 glimmer-server 分开）。
 
 ## 本地一键跑（dev）
 ```powershell
