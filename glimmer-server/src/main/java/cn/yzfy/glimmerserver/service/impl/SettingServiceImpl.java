@@ -2,7 +2,9 @@ package cn.yzfy.glimmerserver.service.impl;
 
 import cn.yzfy.glimmerserver.config.GlimmerProperties;
 import cn.yzfy.glimmerserver.dto.SettingUpdateDTO;
+import cn.yzfy.glimmerserver.entity.AppUser;
 import cn.yzfy.glimmerserver.entity.UserSetting;
+import cn.yzfy.glimmerserver.mapper.AppUserMapper;
 import cn.yzfy.glimmerserver.mapper.UserSettingMapper;
 import cn.yzfy.glimmerserver.service.SettingService;
 import cn.yzfy.glimmerserver.vo.SettingVO;
@@ -14,6 +16,7 @@ import org.springframework.stereotype.Service;
 public class SettingServiceImpl implements SettingService {
 
     private final UserSettingMapper settingMapper;
+    private final AppUserMapper userMapper;
     private final GlimmerProperties props;
 
     @Override
@@ -28,6 +31,11 @@ public class SettingServiceImpl implements SettingService {
         upd.setUserId(userId);
         if (dto.getPersonaCode() != null && !dto.getPersonaCode().isBlank()) {
             upd.setPersonaCode(dto.getPersonaCode());
+            // 同步默认人格到 app_user：聊天页 /me 与语音缺省都读这里
+            AppUser u = new AppUser();
+            u.setId(userId);
+            u.setPersonaCode(dto.getPersonaCode());
+            userMapper.updateById(u);
         }
         if (dto.getCareEnabled() != null) {
             upd.setCareEnabled(dto.getCareEnabled());

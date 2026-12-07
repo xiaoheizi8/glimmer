@@ -35,7 +35,7 @@ import java.util.concurrent.Executors;
  *          {"type":"audio_begin","seq":N}       -- 一句音频开始
  *          {"type":"done","conversationId":..,"messageId":..,"totalMs":..}
  *          {"type":"error","msg":".."}
- *   二进制帧：PCM16 mono 22050 little-endian 音频块（audio_begin 之后连续到达）
+ *   二进制帧：PCM16 mono 24000 little-endian 音频块（audio_begin 之后连续到达）
  *
  * 一期 ASR 在端侧（系统识别/后续接入），服务端收文本即说话。
  */
@@ -48,6 +48,7 @@ public class VoiceWebSocketHandler extends AbstractWebSocketHandler {
 
     private final TokenService tokenService;
     private final VoiceService voiceService;
+    private final cn.yzfy.glimmerserver.mapper.AppUserMapper userMapper;
     private final ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor();
 
     /** session -> 当前生成轮次句柄（cancel 用） */
@@ -88,6 +89,12 @@ public class VoiceWebSocketHandler extends AbstractWebSocketHandler {
                 dto.setConversationId(n.get("conversationId").asLong());
             }
             dto.setPersonaCode(n.path("personaCode").asText(null));
+            if (dto.getPersonaCode() == null || dto.getPersonaCode().isBlank()) {
+                cn.yzfy.glimmerserver.entity.AppUser u = userMapper.selectById(userId);
+                if (u != null && u.getPersonaCode() != null && !u.getPersonaCode().isBlank()) {
+                    dto.setPersonaCode(u.getPersonaCode());   // 缺省走用户默认人格
+                }
+            }
             dto.setClientMsgId(n.path("clientMsgId").asText(null));
 
             long start = System.nanoTime();

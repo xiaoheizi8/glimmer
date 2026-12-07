@@ -54,8 +54,8 @@ public class ConversationServiceImpl implements ConversationService {
         String ch = channel == null ? "chat" : channel;
         String persona = (personaCode == null || personaCode.isBlank())
                 ? props.getPersona().getDefaultId() : personaCode;
-        if ("chat".equals(ch) && !forceNew) {
-            // 一人格一活跃线程：复用该人格最近的会话
+        if (("chat".equals(ch) || "voice".equals(ch)) && !forceNew) {
+            // 一人格一活跃线程：复用该人格最近的会话（语音通话也续在同一线程）
             Conversation exist = conversationMapper.selectOne(Wrappers.<Conversation>lambdaQuery()
                     .eq(Conversation::getUserId, userId)
                     .eq(Conversation::getPersonaCode, persona)

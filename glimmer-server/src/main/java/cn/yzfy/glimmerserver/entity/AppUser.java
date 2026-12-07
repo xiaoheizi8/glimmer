@@ -27,6 +27,9 @@ public class AppUser {
 
     private String nickname;
 
+    /** 默认人格（设置页同步） */
+    private String personaCode;
+
     /** 0 正常 / 1 注销 */
     private Integer status;
 
