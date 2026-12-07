@@ -11,6 +11,7 @@ import cn.yzfy.glimmerserver.mapper.ConversationMapper;
 import cn.yzfy.glimmerserver.mapper.MessageMapper;
 import cn.yzfy.glimmerserver.service.ConversationService;
 import cn.yzfy.glimmerserver.service.CryptoService;
+import cn.yzfy.glimmerserver.service.PersonaService;
 import cn.yzfy.glimmerserver.vo.ConversationVO;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -32,6 +33,7 @@ public class ConversationServiceImpl implements ConversationService {
     private final ConversationMapper conversationMapper;
     private final MessageMapper messageMapper;
     private final CryptoService cryptoService;
+    private final PersonaService personaService;
     private final GlimmerProperties props;
 
     @Override
@@ -54,6 +56,9 @@ public class ConversationServiceImpl implements ConversationService {
         String ch = channel == null ? "chat" : channel;
         String persona = (personaCode == null || personaCode.isBlank())
                 ? props.getPersona().getDefaultId() : personaCode;
+        if (personaCode != null && !personaCode.isBlank()) {
+            personaService.validateUsable(userId, persona);   // 自定义人格防越权引用
+        }
         if (("chat".equals(ch) || "voice".equals(ch)) && !forceNew) {
             // 一人格一活跃线程：复用该人格最近的会话（语音通话也续在同一线程）
             Conversation exist = conversationMapper.selectOne(Wrappers.<Conversation>lambdaQuery()
@@ -81,6 +86,9 @@ public class ConversationServiceImpl implements ConversationService {
     public Conversation createConversation(Long userId, String personaCode) {
         String persona = (personaCode == null || personaCode.isBlank())
                 ? props.getPersona().getDefaultId() : personaCode;
+        if (personaCode != null && !personaCode.isBlank()) {
+            personaService.validateUsable(userId, persona);
+        }
         Conversation c = new Conversation();
         c.setUserId(userId);
         c.setPersonaCode(persona);

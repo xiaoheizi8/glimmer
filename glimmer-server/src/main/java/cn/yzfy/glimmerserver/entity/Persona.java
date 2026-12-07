@@ -33,8 +33,12 @@ public class Persona {
     private List<String> welcome;
 
     private String status;
+    /** UGC 归属（official 人格为 null） */
+    private Long userId;
     private Boolean isDefault;
     private Integer sort;
+
+    private OffsetDateTime createdAt;
 
     @TableField(fill = FieldFill.INSERT_UPDATE)
     private OffsetDateTime updatedAt;

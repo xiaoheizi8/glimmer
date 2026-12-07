@@ -6,6 +6,7 @@ import cn.yzfy.glimmerserver.entity.AppUser;
 import cn.yzfy.glimmerserver.entity.UserSetting;
 import cn.yzfy.glimmerserver.mapper.AppUserMapper;
 import cn.yzfy.glimmerserver.mapper.UserSettingMapper;
+import cn.yzfy.glimmerserver.service.PersonaService;
 import cn.yzfy.glimmerserver.service.SettingService;
 import cn.yzfy.glimmerserver.vo.SettingVO;
 import lombok.RequiredArgsConstructor;
@@ -17,6 +18,7 @@ public class SettingServiceImpl implements SettingService {
 
     private final UserSettingMapper settingMapper;
     private final AppUserMapper userMapper;
+    private final PersonaService personaService;
     private final GlimmerProperties props;
 
     @Override
@@ -30,6 +32,7 @@ public class SettingServiceImpl implements SettingService {
         UserSetting upd = new UserSetting();
         upd.setUserId(userId);
         if (dto.getPersonaCode() != null && !dto.getPersonaCode().isBlank()) {
+            personaService.validateUsable(userId, dto.getPersonaCode());   // 默认人格可为自建，但须可用
             upd.setPersonaCode(dto.getPersonaCode());
             // 同步默认人格到 app_user：聊天页 /me 与语音缺省都读这里
             AppUser u = new AppUser();
