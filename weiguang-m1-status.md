@@ -157,6 +157,12 @@ P0 最后一块拼图，全栈打通并模拟器实测：
 - **主动消息（Spring AI Alibaba Graph 编排）**：care 管线从过程式重构为 StateGraph：`gate(日限/忽略冷却) → recall(记忆+RAG关怀知识) → generate → critic(去引号/限长/空拦) → persist`，skip 走 `logskip` 统一记账。实测：`来啦，最近数据结构考试和姐姐要来住的事，都还顺吗？我在。`——知识注入替代了原来写死的提示词尾巴，且**记忆全部真实**（考试/姐姐都是提炼出来的事实）。
 - **顺带修复**：care_task.result 列 VARCHAR(24) 装不下新观测值（`suppressed:daily_cap`）导致整条 skip 记账静默失败——列加宽 48，远端已 ALTER，schema.sql 同步。
 
+## 会话列表（双端已上线，服务端 commit 见 master 最新）
+
+- 服务端：`POST /api/conversations` 显式新建空会话；`ChatSendDTO.forceNew` 让首条消息跳过「一人格一线程」复用，真正开新线程。
+- 安卓：`ConversationsActivity`（标题+人格+条数+相对时间「今天 12:43 / 昨天 / N 天前」），聊天页右上「☰ 对话」入口、「＋ 新对话」直达空态。实测链路：新建 → 空态欢迎 → 首条消息落新会话（id=17，count=2）→ 列表刷新可见。
+- 安卓仓 `D:\workspace\java\gw` 已 git init 并完成首提交（81 文件，日志/local.properties 已排除）；**远端仓库地址待你定**（建议 Gitee 私有仓，别和 glimmer-server 混在一个仓）。
+
 ## 待办 / 需你侧动作
 - [x] **Ark 控制台激活豆包模型**：已激活（2026-12-06）。实际可用版本 `doubao-seed-character-251128`，验证脚本 `scripts/check-ark.ps1`。
 - [x] `git init` + 首提交：**已推送** https://gitee.com/winterFly/glimmer （`keys.local.txt` gitignore，密钥审计干净）。
