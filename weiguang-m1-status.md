@@ -198,6 +198,10 @@ PRD 剩余功能全部开发完（人设金标集评测按要求后置）。**�
 - `VoiceWsPeek.java`：单文件 JDK WS 端到端（首包耗时/帧数/barge 模式）；`TtsWirePeek.java`：DashScope 协议探针。
 - 教训固化：**PowerShell 文本 cmdlet 绝不往返改 .java**（BOM/GBK 损坏），统一走编辑器工具。
 
+## 决策记录（2026-12-07 追加）
+- **图片存储走服务器本地磁盘，一期不接 OSS**：dev `./data/uploads`，prod `/photo`（`GLIMMER_UPLOAD_DIR` 可覆盖；部署时 `mkdir -p /photo` 并授权运行用户）。命名 `/uploads/{userId}/{yyyyMM}/{uuid}.jpg`，回读 `/uploads/**`（WebMvcConfig 映射，随机文件名不可枚举；签名 URL 鉴权仍在 M4 清单）。顺手清掉了 prod yml 里遗留的 `spring.jpa` 配置块（项目无 JPA）。
+- 功能缺口盘点（用户问「还差哪些」）：P0 剩 **端侧 ASR**（现在语音是打字即说话，接 SpeechRecognizer 喂现有 say 协议即可）与 **TTS 预热压 ≤800ms**；P1/P2 剩 关怀实时推送、图片描述二次 embed、uploads 签名鉴权、金标集评测；上线前 部署收紧（HTTPS/域名/真密钥/删冒烟账号/改 PG 口令/账单单价）+ 录音权限 UI + 隐私政策 + 图标启动页 + CI/压测/告警。
+
 ## 待办 / 需你侧动作
 - [x] **Ark 控制台激活豆包模型**：已激活（2026-12-06）。实际可用版本 `doubao-seed-character-251128`，验证脚本 `scripts/check-ark.ps1`。
 - [x] `git init` + 首提交：**已推送** https://gitee.com/winterFly/glimmer （`keys.local.txt` gitignore，密钥审计干净）。

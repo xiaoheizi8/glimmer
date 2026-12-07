@@ -4,13 +4,13 @@ spring:
     url: jdbc:postgresql://${GLIMMER_DB_HOST}:${GLIMMER_DB_PORT:5432}/${GLIMMER_DB_NAME:glimmer}
     username: ${GLIMMER_DB_USER}
     password: ${GLIMMER_DB_PASS}
-  jpa:
-    hibernate:
-      ddl-auto: validate
-    properties:
-      hibernate:
-        jdbc:
-          batch_size: 30
+
+# 图片存储：Linux 服务器本地磁盘（决策 2026-12-07：一期不接 OSS）
+# 部署时预建目录并授权给运行用户：mkdir -p /photo && chown appuser /photo
+# 路径约定 /uploads/{userId}/{yyyyMM}/{uuid}.jpg，回读走 /uploads/**（WebMvcConfig 映射）
+glimmer:
+  upload:
+    dir: ${GLIMMER_UPLOAD_DIR:/photo}
 
 logging:
   level:

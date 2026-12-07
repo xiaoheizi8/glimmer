@@ -55,6 +55,7 @@
 | `GLIMMER_DOUBAO_API_KEY` / `GLIMMER_DOUBAO_MODEL` | 豆包 Character（闲聊路由目标） | ark 端点 / doubao-seed-character-251128 |
 | `GLIMMER_TTS_*` | Qwen3-TTS-Flash-Realtime（语音下行） | 复用 Qwen Key |
 | `GLIMMER_AES_KEY` | 对话/记忆 AES-256-GCM 密钥（32B Base64） | dev 弱默认，**生产必须注入** |
+| `GLIMMER_UPLOAD_DIR` | 聊天图片存储目录（一期本地磁盘，不接 OSS） | dev `./data/uploads`；prod `/photo`（部署前 `mkdir -p /photo` 并授权运行用户） |
 | `PG_HOST` / `PG_DB` / `PG_USER` / `PG_PASSWORD` | PG 连接 | `127.0.0.1` / glimmer / `postgres` / 空；**真实值只走 keys.local.txt + env-dev.ps1，仓库不落任何环境明文** |
 | `MAIL_USERNAME` / `MAIL_PASSWORD` | 163 SMTP 验证码 | dev 由 env-dev.ps1 注入 |
 
