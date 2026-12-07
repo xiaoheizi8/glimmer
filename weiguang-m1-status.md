@@ -138,6 +138,16 @@ P0 最后一块拼图，全栈打通并模拟器实测：
 **账号**
 - 真实邮箱注册 E2E 已由用户验证（spring_dev_ljw@163.com，凭据入 keys.local.txt REAL_*，不进库）。
 
+## 存储加密收口（已上线，commit 0f5458c）
+
+先做了全库明文审计，结论：**message.content_enc / memory_item.summary_enc / persona.prompt_enc 从 M1 起就是 AES-256-GCM 密文**（实测 95 条消息 0 明文、DB 直查全是密文头），真正的残余泄露面是两处漏网 + 一个缺口：
+
+- **memory_item.keywords（漏网①）**：LLM 提炼的人名/宠物名/地名实体词以 TEXT[] 明文落库——"布丁""三花"这类恰恰是最敏感的实体。→ 新增 `keywords_enc BYTEA`（V6），提炼写密文，tags 保持明文（固定枚举无个人信息，且召回过滤要用）。存量 5 行由一次性迁移 runner 收编（`GLIMMER_MIGRATE_PLAIN=1` 启动一次，跑完自动不再触发）。
+- **memory_outbox.last_error（漏网②）**：重试错误位原来存 `abbreviate(异常/模型输出)`，可能带记忆 JSON 片段。→ 只存异常类名+消息哈希，日志同样不落原文。
+- **密钥轮换缺口**：原来密文不带任何密钥标识，换 key 即全库变砖。→ 密文格式升级 **kid||iv||ct**（头部 8 字节主密钥指纹），`decrypt` 双格式回退（GCM 认证标签保证不误判），**存量旧格式零迁移照常可读**（实测 42 条消息新旧混存全部解出）。`KeyRotationRunner`：设 `GLIMMER_AES_KEY_PREV=旧钥` 单实例启动一次即完成四表重加密，幂等可重跑。
+
+回归验证：同步 API 42/42 无 null、记忆召回命中「布丁」正常、memory_ref 只发 count、UI 历史渲染正常。
+
 ## 待办 / 需你侧动作
 - [x] **Ark 控制台激活豆包模型**：已激活（2026-12-06）。实际可用版本 `doubao-seed-character-251128`，验证脚本 `scripts/check-ark.ps1`。
 - [x] `git init` + 首提交：**已推送** https://gitee.com/winterFly/glimmer （`keys.local.txt` gitignore，密钥审计干净）。
