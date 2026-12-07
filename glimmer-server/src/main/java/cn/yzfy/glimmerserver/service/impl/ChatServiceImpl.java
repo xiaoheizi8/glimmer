@@ -59,7 +59,8 @@ public class ChatServiceImpl implements ChatService {
         }
 
         Conversation conv = conversationService.ensureConversation(
-                userId, dto.getConversationId(), dto.getContent(), "chat", dto.getPersonaCode());
+                userId, dto.getConversationId(), dto.getContent(), "chat", dto.getPersonaCode(),
+                Boolean.TRUE.equals(dto.getForceNew()));
 
         // 1) 用户消息落库（密文 + 幂等；图片 URL 进 meta 供历史回显）
         Map<String, Object> userMeta = hasImage ? Map.of("image", dto.getImageUrl()) : null;

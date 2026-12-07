@@ -24,4 +24,7 @@ public class ChatSendDTO {
     /** 聊天附件图片（/api/uploads 返回的相对 URL）；非空走视觉模型 */
     @Size(max = 200)
     private String imageUrl;
+
+    /** true=不开新线程（会话列表「新建对话」后首条消息用；conversationId 非空时无效） */
+    private Boolean forceNew;
 }

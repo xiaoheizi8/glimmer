@@ -23,6 +23,15 @@ public interface ConversationService {
     Conversation ensureConversation(Long userId, Long conversationId, String firstText,
                                     String channel, String personaCode);
 
+    /**
+     * 同上 + forceNew：跳过人格会话复用，强制开新线程（会话列表「新建对话」用）。
+     */
+    Conversation ensureConversation(Long userId, Long conversationId, String firstText,
+                                    String channel, String personaCode, boolean forceNew);
+
+    /** 显式新建空会话（会话列表「新建对话」；title 首条消息后再定）。 */
+    Conversation createConversation(Long userId, String personaCode);
+
     /** 用户消息落库；clientMsgId 重复时幂等返回已存行。 */
     Message appendUserMessage(Conversation conv, String content, String clientMsgId, String kind);
 

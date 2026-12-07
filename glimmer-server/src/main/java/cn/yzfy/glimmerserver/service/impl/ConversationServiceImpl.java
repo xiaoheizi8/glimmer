@@ -42,13 +42,19 @@ public class ConversationServiceImpl implements ConversationService {
     @Override
     public Conversation ensureConversation(Long userId, Long conversationId, String firstText,
                                            String channel, String personaCode) {
+        return ensureConversation(userId, conversationId, firstText, channel, personaCode, false);
+    }
+
+    @Override
+    public Conversation ensureConversation(Long userId, Long conversationId, String firstText,
+                                           String channel, String personaCode, boolean forceNew) {
         if (conversationId != null) {
             return requireOwned(userId, conversationId);
         }
         String ch = channel == null ? "chat" : channel;
         String persona = (personaCode == null || personaCode.isBlank())
                 ? props.getPersona().getDefaultId() : personaCode;
-        if ("chat".equals(ch)) {
+        if ("chat".equals(ch) && !forceNew) {
             // 一人格一活跃线程：复用该人格最近的会话
             Conversation exist = conversationMapper.selectOne(Wrappers.<Conversation>lambdaQuery()
                     .eq(Conversation::getUserId, userId)
@@ -65,6 +71,21 @@ public class ConversationServiceImpl implements ConversationService {
         c.setPersonaCode(persona);
         c.setChannel(ch);
         c.setTitle(firstText.length() > 16 ? firstText.substring(0, 16) : firstText);
+        c.setMessageCount(0);
+        c.setLastMessageAt(OffsetDateTime.now());
+        conversationMapper.insert(c);
+        return c;
+    }
+
+    @Override
+    public Conversation createConversation(Long userId, String personaCode) {
+        String persona = (personaCode == null || personaCode.isBlank())
+                ? props.getPersona().getDefaultId() : personaCode;
+        Conversation c = new Conversation();
+        c.setUserId(userId);
+        c.setPersonaCode(persona);
+        c.setChannel("chat");
+        c.setTitle("新对话");
         c.setMessageCount(0);
         c.setLastMessageAt(OffsetDateTime.now());
         conversationMapper.insert(c);
