@@ -22,6 +22,7 @@ public class GlimmerProperties {
     private Voice voice = new Voice();
     private Upload upload = new Upload();
     private Knowledge knowledge = new Knowledge();
+    private Sticker sticker = new Sticker();
 
     @Data
     public static class Persona {
@@ -58,6 +59,14 @@ public class GlimmerProperties {
         /** 本地存储根目录（量大后换对象存储，只换实现） */
         private String dir = "./data/uploads";
         private int maxMb = 10;
+    }
+
+    /** 表情包：内置 ChineseBQB manifest（jsdelivr CDN）+ 本地 <upload.dir>/stickers/ 覆盖 */
+    @Data
+    public static class Sticker {
+        private boolean enabled = true;
+        /** classpath 内置 manifest 位置（情绪 -> URL 列表，构建期预生成） */
+        private String manifest = "classpath:stickers/sticker-manifest.json";
     }
 
     /** 陪伴领域知识库 RAG（agentscope simple）：共享领域知识，与用户长期记忆分库分权 */

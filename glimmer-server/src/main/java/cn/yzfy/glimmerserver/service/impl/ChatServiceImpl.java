@@ -2,6 +2,7 @@ package cn.yzfy.glimmerserver.service.impl;
 
 import cn.yzfy.glimmerserver.common.exception.BizException;
 import cn.yzfy.glimmerserver.common.exception.ErrorCode;
+import cn.yzfy.glimmerserver.common.util.StickerMarkers;
 import cn.yzfy.glimmerserver.config.GlimmerProperties;
 import cn.yzfy.glimmerserver.dto.ChatSendDTO;
 import cn.yzfy.glimmerserver.entity.Conversation;
@@ -9,6 +10,7 @@ import cn.yzfy.glimmerserver.entity.Message;
 import cn.yzfy.glimmerserver.infra.llm.LlmChatRequest;
 import cn.yzfy.glimmerserver.infra.llm.LlmGateway;
 import cn.yzfy.glimmerserver.infra.llm.LlmMessage;
+import cn.yzfy.glimmerserver.infra.llm.StickerStreamFilter;
 import cn.yzfy.glimmerserver.service.ChatService;
 import cn.yzfy.glimmerserver.service.ConversationService;
 import cn.yzfy.glimmerserver.service.ContentModerationService;
@@ -16,6 +18,7 @@ import cn.yzfy.glimmerserver.service.KnowledgeService;
 import cn.yzfy.glimmerserver.service.MemoryExtractService;
 import cn.yzfy.glimmerserver.service.MemoryRecallService;
 import cn.yzfy.glimmerserver.service.PersonaService;
+import cn.yzfy.glimmerserver.service.StickerService;
 import cn.yzfy.glimmerserver.service.UploadService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -41,6 +44,7 @@ public class ChatServiceImpl implements ChatService {
     private final KnowledgeService knowledgeService;
     private final ContentModerationService moderationService;
     private final UploadService uploadService;
+    private final StickerService stickerService;
     private final LlmGateway llmGateway;
     private final GlimmerProperties props;
 
@@ -81,14 +85,31 @@ public class ChatServiceImpl implements ChatService {
             sink.memoryRef(memories.size());
         }
 
+        // 3.5) 路由决策先行：表情包协议只对 Qwen 注入（豆包角色模型实测 0/3 遵从，注入反被模仿）
+        String routeReason;
+        String model = null;
+        if (hasImage) {
+            routeReason = "vision";
+            model = props.getChat().getVisionModel();
+        } else {
+            routeReason = dto.getContent().length() <= props.getRouting().getChitchatMaxChars()
+                    ? "chitchat" : "default";
+        }
+        boolean stickerOn = stickerService.enabled() && !"chitchat".equals(routeReason);
+
         // 4) 组装 prompt：system(persona+记忆+知识+事实纪律) + 历史窗口（当前输入已在库中）
+        //    assistant 历史里的表情标记/裸 URL 必须清洗（防模仿裸吐，见 StickerMarkers）
         List<LlmMessage> msgs = new ArrayList<>();
         msgs.add(LlmMessage.system(buildSystemPrompt(
                 conv.getPersonaCode(), memories, knowledgeService.retrieve(
-                        dto.getContent(), props.getKnowledge().getTopK()), hasImage)));
+                        dto.getContent(), props.getKnowledge().getTopK()), hasImage, stickerOn)));
         for (ConversationService.PlainMessage pm :
                 conversationService.decryptedContext(conv.getId(), props.getChat().getHistoryWindow())) {
-            msgs.add(new LlmMessage(pm.role(), pm.content()));
+            if ("assistant".equals(pm.role())) {
+                msgs.add(new LlmMessage("assistant", StickerMarkers.sanitize(pm.content())));
+            } else {
+                msgs.add(new LlmMessage(pm.role(), pm.content()));
+            }
         }
         // 最后一条 user 消息挂上图片（历史里的旧图以文字占位，不重复送视觉 token）
         if (hasImage && !msgs.isEmpty()) {
@@ -99,18 +120,11 @@ public class ChatServiceImpl implements ChatService {
             }
         }
 
-        String routeReason;
-        String model = null;
-        if (hasImage) {
-            routeReason = "vision";
-            model = props.getChat().getVisionModel();
-        } else {
-            routeReason = dto.getContent().length() <= props.getRouting().getChitchatMaxChars()
-                    ? "chitchat" : "default";
-        }
         LlmChatRequest req = new LlmChatRequest(model, null, msgs, routeReason, userId, conv.getId());
 
-        // 5) 流式推理 -> 透传 SSE；结束后助手消息落库
+        // 5) 流式推理 -> 表情标记边流边替换 -> SSE；结束后助手消息落库（带 URL 标记，端侧渲染气泡）
+        StickerStreamFilter stickerFilter = stickerOn
+                ? new StickerStreamFilter(stickerService) : new StickerStreamFilter();
         StringBuilder acc = new StringBuilder();
         AtomicInteger pt = new AtomicInteger();
         AtomicInteger ct = new AtomicInteger();
@@ -123,11 +137,19 @@ public class ChatServiceImpl implements ChatService {
                             if (c.completionTokens() != null) ct.set(c.completionTokens());
                             if (c.model() != null && !c.model().isEmpty()) usedModel.set(c.model());
                         } else if (c.delta() != null && !c.delta().isEmpty()) {
-                            acc.append(c.delta());
-                            sink.delta(c.delta());
+                            String out = stickerFilter.push(c.delta());
+                            if (!out.isEmpty()) {
+                                acc.append(out);
+                                sink.delta(out);
+                            }
                         }
                     })
                     .blockLast(Duration.ofSeconds(props.getChat().getSseTimeoutSeconds()));
+            String tail = stickerFilter.flush();
+            if (!tail.isEmpty()) {
+                acc.append(tail);
+                sink.delta(tail);
+            }
         } catch (BizException e) {
             sink.fail(e);
             return;
@@ -145,6 +167,9 @@ public class ChatServiceImpl implements ChatService {
         meta.put("route", routeReason);
         meta.put("promptTokens", pt.get());
         meta.put("completionTokens", ct.get());
+        if (stickerFilter.replacedCount() > 0) {
+            meta.put("stickers", stickerFilter.replacedCount());
+        }
         Message assistant = conversationService.appendAssistantMessage(conv, acc.toString(), meta, "text");
 
         // 6) 记忆管家：够轮次就异步入队提炼（绝不阻塞 SSE done）
@@ -155,7 +180,8 @@ public class ChatServiceImpl implements ChatService {
                 pt.get(), ct.get(), (System.nanoTime() - start) / 1_000_000));
     }
 
-    private String buildSystemPrompt(String personaCode, List<String> memories, List<String> knowledge, boolean vision) {
+    private String buildSystemPrompt(String personaCode, List<String> memories, List<String> knowledge,
+                                     boolean vision, boolean stickerOn) {
         StringBuilder sb = new StringBuilder(personaService.getSystemPrompt(personaCode));
         if (memories != null && !memories.isEmpty()) {
             sb.append("\n\n关于这位用户的长期记忆（自然地体现，不要逐条复述）：\n");
@@ -173,6 +199,9 @@ public class ChatServiceImpl implements ChatService {
         sb.append(FACTUALITY);
         if (vision) {
             sb.append(VISION_RULES);
+        }
+        if (stickerOn) {
+            sb.append("\n\n").append(STICKER_RULES.formatted(String.join("/", stickerService.availableEmotions())));
         }
         return sb.toString();
     }
@@ -198,4 +227,13 @@ public class ChatServiceImpl implements ChatService {
 
     private static final String VISION_RULES = """
             4. 看图只描述确实可见的内容；不得由图片推断用户的身份、所在地、职业、身体状况等现实信息；看不清就坦率说看不清，请对方补充。""";
+
+    /** 表情包协议：模型只写情绪词，URL 由服务端流式替换——模型永远接触不到真实链接，杜绝编造与模仿 */
+    private static final String STICKER_RULES = """
+            【表情包】你可以偶尔用表情包回应（像真人聊天那样）。写法：在消息里单独写 [[sticker:情绪词]]，系统会自动换成一张真实表情图。
+            可用情绪词：%s。
+            纪律：
+            1. 宁缺毋滥——情绪有明显起伏、想缓和气氛、或对方抛来玩梗时才发；大约每 4~6 条消息最多 1 张，连续两条都带图就过量了。
+            2. 标记必须一字不改地用双中括号格式，情绪词只能从上面选；绝对不要自己编图片链接。
+            3. 一条消息最多 1 张；对方在倾诉严肃/痛苦的话题时不要发表情包。""";
 }

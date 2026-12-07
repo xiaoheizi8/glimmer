@@ -1,5 +1,6 @@
 package cn.yzfy.glimmerserver.service.impl;
 
+import cn.yzfy.glimmerserver.common.util.StickerMarkers;
 import cn.yzfy.glimmerserver.config.GlimmerProperties;
 import cn.yzfy.glimmerserver.dto.ChatSendDTO;
 import cn.yzfy.glimmerserver.entity.Conversation;
@@ -86,7 +87,10 @@ public class VoiceServiceImpl implements VoiceService {
                 knowledgeService.retrieve(dto.getContent(), props.getKnowledge().getTopK()))));
         for (ConversationService.PlainMessage pm :
                 conversationService.decryptedContext(conv.getId(), props.getChat().getHistoryWindow())) {
-            msgs.add(new LlmMessage(pm.role(), pm.content()));
+            // 语音链路不主动发图，但会话与 chat 复用——清洗历史里的表情标记，防模型模仿裸吐 URL 进 TTS
+            msgs.add("assistant".equals(pm.role())
+                    ? new LlmMessage("assistant", StickerMarkers.sanitize(pm.content()))
+                    : new LlmMessage(pm.role(), pm.content()));
         }
 
         LlmChatRequest req = new LlmChatRequest(null, null, msgs, "voice", userId, conv.getId());
@@ -278,9 +282,10 @@ public class VoiceServiceImpl implements VoiceService {
         onDone.accept(conv.getId(), assistant.getId());
     }
 
-    /** 语音播报前清洗：去 markdown 符号/装饰字符，保留自然文本。 */
+    /** 语音播报前清洗：表情标记→占位、去 markdown 符号/装饰字符，绝不让 URL 进 TTS。 */
     private static String stripForSpeech(String s) {
-        return s.replaceAll("[*#`>◈〔〕\\[\\]]", "").trim();
+        return StickerMarkers.sanitize(s)
+                .replaceAll("[*#`>◈〔〕\\[\\]]", "").trim();
     }
 
     /** buf 中最近的句末标点下标；没有返回 -1。 */
