@@ -161,7 +161,8 @@ P0 最后一块拼图，全栈打通并模拟器实测：
 
 - 服务端：`POST /api/conversations` 显式新建空会话；`ChatSendDTO.forceNew` 让首条消息跳过「一人格一线程」复用，真正开新线程。
 - 安卓：`ConversationsActivity`（标题+人格+条数+相对时间「今天 12:43 / 昨天 / N 天前」），聊天页右上「☰ 对话」入口、「＋ 新对话」直达空态。实测链路：新建 → 空态欢迎 → 首条消息落新会话（id=17，count=2）→ 列表刷新可见。
-- 安卓仓 `D:\workspace\java\gw` 已 git init 并完成首提交（81 文件，日志/local.properties 已排除）；**远端仓库地址待你定**（建议 Gitee 私有仓，别和 glimmer-server 混在一个仓）。
+- 安卓仓 `D:\workspace\java\gw` **已推送** https://gitee.com/winterFly/glimmer-andriod （master cbe3aed，含 README 文案；`local.properties`/日志未入库）。
+- 安全审计（2026-12-07）：全历史扫描确认**无任何口令/API Key 入库**；真实 DB 主机 IP 曾出现在 3 个文件的历史版本，已 filter-branch 重写 + 强推清除（`PG_HOST/PG_USER` 改由 keys.local.txt + env-dev.ps1 注入，yml 默认 127.0.0.1/postgres）。
 
 ## 功能收尾波（M2/M3 全量上线，2026-12-07，服务端 4d34f8c + 0a22222，安卓 a0a6c2b）
 
@@ -210,7 +211,7 @@ PRD 剩余功能全部开发完（人设金标集评测按要求后置）。**�
 - [x] ~~M1 后半：会话列表 UI / 多会话切换~~（已上线）；~~忘记密码/登出、记忆管理、设置、账单、语音通话页~~（2026-12-07 收尾波全部完成，见上节）。
 - [ ] 人设金标集（100 条）评测（用户要求后置）。
 - [ ] 账单单价配置（现 cost_est=0）；语音首包继续压（TTS 连接复用/预热，目标 text→firstAudio ≤800ms）。
-- [ ] 安卓仓远端待定：本地已提交 a0a6c2b，无 remote（建议 Gitee 私有仓与 glimmer-server 分开）。
+- [x] ~~安卓仓远端待定~~（已建 https://gitee.com/winterFly/glimmer-andriod 并推送 master）。
 
 ## 本地一键跑（dev）
 ```powershell
