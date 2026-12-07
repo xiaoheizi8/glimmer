@@ -102,6 +102,7 @@ CREATE TABLE IF NOT EXISTS memory_item (
     embedding         vector(1024),                          -- 维度= glimmer.memory.embedding-dim
     heat              NUMERIC(6,4) NOT NULL DEFAULT 1.0,     -- 时间衰减分（定时任务乘 decay_daily）
     pinned            BOOLEAN      NOT NULL DEFAULT false,   -- 用户置顶的“关于人格/关于我”条目
+    last_used_at      TIMESTAMPTZ,                           -- 最近被召回命中：衰减豁免 + recency 依据
     occurred_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
     created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at        TIMESTAMPTZ NOT NULL DEFAULT now()

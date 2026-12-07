@@ -17,7 +17,8 @@ public interface ChatService {
 
         void delta(String text);
 
-        void memoryRef(java.util.List<String> refs);
+        /** 只发命中条数：记忆原文属服务端加密存储的敏感面，不经 SSE 明文下发 */
+        void memoryRef(int count);
 
         void done(DoneInfo info);
 

@@ -71,16 +71,16 @@ public class ChatServiceImpl implements ChatService {
             return;
         }
 
-        // 3) 记忆召回（有图时用配文做查询；图片内容进库放 M2 后半：对视觉描述再 embed）
+        // 3) 记忆召回（有图时用配文做查询；SSE 只发条数，记忆原文不出服务端）
         List<String> memories = memoryRecallService.recall(
                 userId, dto.getContent(), props.getMemory().getTopK());
         if (!memories.isEmpty()) {
-            sink.memoryRef(memories);
+            sink.memoryRef(memories.size());
         }
 
-        // 4) 组装 prompt：system(persona+记忆) + 历史窗口（当前输入已在库中）
+        // 4) 组装 prompt：system(persona+记忆+事实纪律) + 历史窗口（当前输入已在库中）
         List<LlmMessage> msgs = new ArrayList<>();
-        msgs.add(LlmMessage.system(buildSystemPrompt(conv.getPersonaCode(), memories)));
+        msgs.add(LlmMessage.system(buildSystemPrompt(conv.getPersonaCode(), memories, hasImage)));
         for (ConversationService.PlainMessage pm :
                 conversationService.decryptedContext(conv.getId(), props.getChat().getHistoryWindow())) {
             msgs.add(new LlmMessage(pm.role(), pm.content()));
@@ -150,7 +150,7 @@ public class ChatServiceImpl implements ChatService {
                 pt.get(), ct.get(), (System.nanoTime() - start) / 1_000_000));
     }
 
-    private String buildSystemPrompt(String personaCode, List<String> memories) {
+    private String buildSystemPrompt(String personaCode, List<String> memories, boolean vision) {
         StringBuilder sb = new StringBuilder(personaService.getSystemPrompt(personaCode));
         if (memories != null && !memories.isEmpty()) {
             sb.append("\n\n关于这位用户的长期记忆（自然地体现，不要逐条复述）：\n");
@@ -158,6 +158,22 @@ public class ChatServiceImpl implements ChatService {
                 sb.append("◈ ").append(m).append('\n');
             }
         }
+        sb.append(FACTUALITY);
+        if (vision) {
+            sb.append(VISION_RULES);
+        }
         return sb.toString();
     }
+
+    /** 幻觉纪律：陪伴场景里编造"用户说过的话"比冷漠更伤信任（care 链路同款，三处保持一致） */
+    private static final String FACTUALITY = """
+            
+
+            【事实纪律】
+            1. 你对用户的了解仅限上面的记忆条目和本次对话；记忆条目之外的事绝不声称"你之前说过"。
+            2. 用户没提过的近况、职业、关系、健康状况一律不得断言；好奇就用问句自然带出。
+            3. 你的人设背景是你的来历，不是用户的信息，不得张冠李戴。""";
+
+    private static final String VISION_RULES = """
+            4. 看图只描述确实可见的内容；不得由图片推断用户的身份、所在地、职业、身体状况等现实信息；看不清就坦率说看不清，请对方补充。""";
 }

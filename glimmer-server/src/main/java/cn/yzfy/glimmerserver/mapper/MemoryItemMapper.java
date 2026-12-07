@@ -26,8 +26,14 @@ public interface MemoryItemMapper extends BaseMapper<MemoryItem> {
     List<MemoryItem> searchTop(@Param("userId") Long userId, @Param("vec") String vec,
                                @Param("topK") int topK, @Param("minHeat") double minHeat);
 
-    /** 每日热度衰减（时间遗忘曲线；pinned 与地板值 0.01 以下不动）。 */
+    /** 每日热度衰减（时间遗忘曲线；pinned 与地板值 0.01 以下不动，24h 内被召回过的豁免一轮）。 */
     @Update("UPDATE memory_item SET heat = GREATEST(0.01, heat * #{factor}) "
-            + "WHERE pinned = false AND heat > 0.0101")
+            + "WHERE pinned = false AND heat > 0.0101 "
+            + "AND (last_used_at IS NULL OR last_used_at < now() - interval '24 hours')")
     int decayAll(@Param("factor") double factor);
+
+    /** 召回命中即"使用"：刷新 last_used_at（衰减豁免 + 未来 recency 加权的依据）。 */
+    @Update("<script>UPDATE memory_item SET last_used_at = now() WHERE id IN "
+            + "<foreach item='i' collection='ids' open='(' separator=',' close=')'>#{i}</foreach></script>")
+    int touchUsed(@Param("ids") List<Long> ids);
 }

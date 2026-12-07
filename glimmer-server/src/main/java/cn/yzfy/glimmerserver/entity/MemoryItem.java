@@ -43,6 +43,8 @@ public class MemoryItem {
 
     private BigDecimal heat;
     private Boolean pinned;
+    /** 最近一次被召回命中（衰减豁免依据；searchTop 不 SELECT 它，touchUsed 按需更新） */
+    private OffsetDateTime lastUsedAt;
     private OffsetDateTime occurredAt;
 
     @TableField(fill = FieldFill.INSERT)

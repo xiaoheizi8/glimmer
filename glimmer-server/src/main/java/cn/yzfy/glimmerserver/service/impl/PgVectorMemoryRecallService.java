@@ -43,6 +43,7 @@ public class PgVectorMemoryRecallService implements MemoryRecallService {
                     userId, PgText.vector(vec), topK, props.getMemory().getMinHeat());
             double threshold = props.getMemory().getSimilarityThreshold();
             List<String> out = new ArrayList<>();
+            List<Long> hitIds = new ArrayList<>();
             for (MemoryItem r : rows) {
                 if (r.getScore() != null && r.getScore() < threshold) {
                     continue;
@@ -50,6 +51,14 @@ public class PgVectorMemoryRecallService implements MemoryRecallService {
                 String plain = cryptoService.decrypt(r.getSummaryEnc());
                 if (plain != null && !plain.isBlank()) {
                     out.add(plain);
+                    hitIds.add(r.getId());
+                }
+            }
+            if (!hitIds.isEmpty()) {
+                try {
+                    memoryItemMapper.touchUsed(hitIds);   // 衰减豁免 + recency 依据
+                } catch (Exception ignore) {
+                    // 记账失败不影响召回
                 }
             }
             log.debug("recall user={} hits={}/{} scores={} in {}ms", userId, out.size(), rows.size(),

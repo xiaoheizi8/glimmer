@@ -79,6 +79,9 @@ public class SpringAiLlmGateway implements LlmGateway {
     // ---------- 选择与懒建 ----------
 
     private Target primary(LlmChatRequest request) {
+        if ("vision".equals(request.routeReason())) {
+            return qwen(request);   // 带图请求钉死 qwen 视觉端：starter 默认模型不吃图，豆包兜底会静默丢图
+        }
         if (request.model() != null) {   // 显式指定模型名：尊重调用方，走 starter（qwen）
             return qwen(request);
         }

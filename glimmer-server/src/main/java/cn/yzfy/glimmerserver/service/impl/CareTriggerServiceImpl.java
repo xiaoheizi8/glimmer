@@ -3,6 +3,7 @@ package cn.yzfy.glimmerserver.service.impl;
 import cn.yzfy.glimmerserver.config.GlimmerProperties;
 import cn.yzfy.glimmerserver.entity.CareTask;
 import cn.yzfy.glimmerserver.entity.Conversation;
+import cn.yzfy.glimmerserver.entity.Message;
 import cn.yzfy.glimmerserver.infra.llm.LlmChatRequest;
 import cn.yzfy.glimmerserver.infra.llm.LlmGateway;
 import cn.yzfy.glimmerserver.infra.llm.LlmMessage;
@@ -91,7 +92,8 @@ public class CareTriggerServiceImpl implements CareTriggerService {
     @Override
     public Conversation fireFor(Conversation conv, Long lastMessageId) {
         Long userId = conv.getUserId();
-        List<String> memories = memoryRecallService.recall(userId, "近况 关心 陪伴", 3);
+        // 泛化查询词与"近况"类记忆语义距离 ~0.42 够不着阈值，会漏掉最该关心的事；用「用户最近」贴近陈述句向量
+        List<String> memories = memoryRecallService.recall(userId, "用户最近", 3);
         String system = personaService.getSystemPrompt(conv.getPersonaCode())
                 + "\n\n# 主动关怀任务\n"
                 + "对方已经有一段时间没来了，由你主动发一条关心：\n"
@@ -139,10 +141,10 @@ public class CareTriggerServiceImpl implements CareTriggerService {
         Map<String, Object> meta = new HashMap<>();
         meta.put("route", "care");
         meta.put("model", reply.model());
-        conversationService.appendAssistantMessage(conv, text, meta, "care");
+        Message msg = conversationService.appendAssistantMessage(conv, text, meta, "care");
         record(userId, Map.of("conversation_id", conv.getId(), "after_message_id", lastMessageId),
                 "fired", "sent", null);
-        log.info("care sent user={} conv={}: {}", userId, conv.getId(), text);
+        log.debug("care sent user={} conv={} msgId={}", userId, conv.getId(), msg.getId());
         return conv;
     }
 

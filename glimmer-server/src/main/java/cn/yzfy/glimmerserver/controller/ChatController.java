@@ -1,6 +1,7 @@
 package cn.yzfy.glimmerserver.controller;
 
 import cn.yzfy.glimmerserver.common.exception.BizException;
+import cn.yzfy.glimmerserver.common.exception.ErrorCode;
 import cn.yzfy.glimmerserver.common.util.JsonUtils;
 import cn.yzfy.glimmerserver.common.util.UserContext;
 import cn.yzfy.glimmerserver.config.GlimmerProperties;
@@ -67,8 +68,8 @@ public class ChatController {
         }
 
         @Override
-        public void memoryRef(List<String> refs) {
-            send("memory_ref", refs);
+        public void memoryRef(int count) {
+            send("memory_ref", java.util.Map.of("count", count));
         }
 
         @Override
@@ -79,9 +80,13 @@ public class ChatController {
 
         @Override
         public void fail(Throwable e) {
-            int code = e instanceof BizException b ? b.getErrorCode().getCode() : 5000;
-            String msg = e.getMessage() == null ? "服务异常" : e.getMessage();
-            send("error", java.util.Map.of("code", code, "msg", msg));
+            // 只暴露业务文案；未知异常一律固定话术，内部细节留在服务端日志
+            if (e instanceof BizException b) {
+                send("error", java.util.Map.of("code", b.getErrorCode().getCode(), "msg", b.getMessage()));
+            } else {
+                log.warn("sse stream error: {}", e.toString());
+                send("error", java.util.Map.of("code", 5000, "msg", ErrorCode.SYSTEM_ERROR.getMsg()));
+            }
             complete();
         }
 
