@@ -71,6 +71,8 @@ spring:
   # 默认走 Qwen DashScope compatible-mode；豆包在路由层作为第二个 ChatModel
   # 模型名以厂商控制台实际在售为准（选型文档 §5-1），全部可环境变量覆盖
   ai:
+    model:
+      embedding: openai            # Spring AI 默认 none，text-embedding-v3 需显式开启
     openai:
       api-key: ${GLIMMER_QWEN_API_KEY:}
       # Spring AI 2.1 起 openai-java SDK 把 base-url 视作含版本段的完整根（SDK 直接拼 /chat/completions）
@@ -112,7 +114,7 @@ management:
 # ---- 业务自有配置（glimmer.* 前缀，映射到 GlimmerProperties）----
 glimmer:
   persona:
-    default-id: guwen              # P0 单角色「顾文」
+    default-id: listener           # 三人格默认：温暖倾听者（guwen 已归档）
   auth:
     jwt-secret: ${GLIMMER_JWT_SECRET:dev-jwt-secret-32-bytes-do-not-use}   # 服务端 SHA-256 后作 HMAC key；生产必须注入高熵值
     access-ttl-minutes: 120
@@ -137,11 +139,19 @@ glimmer:
     fallback-enabled: true
   memory:
     top-k: 4
-    similarity-threshold: 0.72
+    similarity-threshold: 0.55     # text-embedding-v3 实测：相关句对 ~0.58，无关 <0.42
     decay-daily: 0.995             # 时间衰减系数
     embedding-dim: 1024            # 与 db/schema.sql 的 vector(1024) 一致，换 embedding 模型需同步迁移
+    every-n-turns: 4               # 记忆管家：每 N 个用户轮次入队一次提炼
+    window-messages: 12            # 提炼窗口：最近 M 条消息
+    min-heat: 0.30                 # 召回忽略衰减过冷的条目
   care:
     # 主动关怀调度（选型文档 §3.3 关怀 graph；表结构见 weiguang-db-design.md care_task）
+    enabled: false                 # 总开关（dev 覆盖为 true）
+    idle-hours: 12                 # 静默超 N 小时候选
+    active-days: 7                 # 只关怀近 N 天活跃用户
+    quiet-start-hour: 9            # 免打扰时段（本地时区）
+    quiet-end-hour: 23
     scan-interval-seconds: 60
     max-per-day: 2
     cooldown-after-ignores: 3      # 连续 N 次未回复 → 冷却

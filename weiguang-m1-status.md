@@ -1,6 +1,24 @@
 # 微光 M1 研发状态（服务端 + 安卓 双轨）
 
-> 更新：2026-12-06 21:15 ｜ 本轮目标：邮箱注册改造 + M1 文本主链双端跑通
+> 更新：2026-12-07 10:50 ｜ 本轮目标：三人格 + 三 Agent 协作架构（核心对话/记忆管家/主动触发）
+
+## 三人格（已上线）
+- `listener 温暖倾听者`（默认）/ `analyst 理性分析师` / `healer 治愈者`；`guwen` 归档保留（历史回落）。
+- 服务端：`GET /api/personas`（PersonaVO 目录）、`ChatSendDTO.personaCode`、**一人格一活跃会话**（ensureConversation 按 persona 复用）、V3 迁移已打线上（含 app_user 缺列漂移修复）。
+- 安卓：顶部人格 chips（暖描边选中态）+ tagline + 空态欢迎；离线兜底静态三人格。APK 已装模拟器。
+- 人设 prompt 各自独立（persona/{code}.md），统一红线：**无 ◈ 记忆条目时绝不虚构"上次我们聊过"**（实测抓到 analyst 编造记忆，修复复测干净）。
+
+## 三 Agent 协作（本轮新增）
+| Agent | 载体 | 状态 |
+|-------|------|------|
+| ① 核心对话 | `ChatServiceImpl`：人格 prompt + 情绪上下文 + 记忆注入，单 prompt 一次成型（不拆理解/生成，省 token 保语气） | ✅（M1 已有，本轮接真记忆） |
+| ② 记忆管家 | `MemoryExtractServiceImpl`：每 4 用户轮次 → `memory_outbox` 入队（热路径仅毫秒级 insert）→ @Scheduled 20s 异步消费 → qwen 结构化提炼（宁缺毋滥 JSON）→ sha256 去重 → AES 加密 + text-embedding-v3 → `memory_item`(vector 1024 + hnsw) | ✅ E2E：喂 4 轮橘猫/川菜/考试 → 落库 1 条含全部关键词 |
+| ③ 主动触发 | `CareTriggerServiceImpl`：@Scheduled 60s 扫描（静默>12h、活跃 7 天内、免打扰 9-23 点、日限 2 条、**上次发了没回→冷却抑制**）→ 人格+真记忆生成一条轻关怀 → 写会话 `kind=care`，客户端下次同步可见 | ✅ E2E：sent + care 消息落库；推送通道 M4 接入 |
+- 召回：`PgVectorMemoryRecallService`（@Primary 顶掉 Noop）：cosine top-K + 阈值 **0.55**（v3 实测：相关 ~0.585，无关 <0.42；原 0.72 过严）+ heat≥0.3；`ObjectProvider` 软依赖，embedding 挂掉自动降级空召回，**绝不拖垮聊天**。E2E：跨人格（listener 记的猫名，analyst 答出"摩卡"）+ `memory_ref` 事件。
+- 记忆隔离模型：**memory 按 user 隔离、跨人格共享**（同一微光三个侧面共用关于用户的档案），会话短期上下文按人格隔离。
+- care 防虚构加强：模型曾把人设背景（"养过绿植"）说成用户说过——prompt 已明确"人设背景≠用户信息，无记忆只聊通用近况"。
+- 配置：`glimmer.memory.{every-n-turns,window-messages,min-heat}`、`glimmer.care.{enabled,idle-hours,quiet-*,max-per-day...}`（prod 默认关，dev 开）；`spring.ai.model.embedding=openai` 必须显式开（默认 none）。
+- 坑：**yml 会覆盖 GlimmerProperties 的 Java 默认值**——改默认人格要记得 `application.yml` 的 `glimmer.persona.default-id` 才是最终来源。
 
 ## 结论：三条交付面都编译通过、端到端验证
 
@@ -80,11 +98,14 @@ controller/ Auth,Chat(SSE),Conversation,User
 6. **PS 5.1 读无 BOM 的 UTF-8 .ps1 按 GBK 解码**：行尾全角 `）`（EF BC 89）+ LF 是非法 GBK 序列，**换行被吞、下一行并入注释**——env-dev.ps1 的默认值行就这样静默失效。规则：所有 .ps1 必须存 **UTF-8 with BOM**（write/edit 工具产无 BOM 文件，编辑 ps1 后必须补 BOM）。
 
 ## 待办 / 需你侧动作
-- [x] **Ark 控制台激活豆包模型**：已激活（2026-12-06）。实际可用版本是 `doubao-seed-character-251128`（`260628` 仍 ModelNotOpen），配置/路由已按 251128 落地，验证脚本 `scripts/check-ark.ps1`。
-- [x] `git init` + 首提交：**已推送** https://gitee.com/winterFly/glimmer （master，100 文件；`keys.local.txt` 已 gitignore；dev yml 的 PG/163 口令已脱敏为空默认值，真实值走 keys.local.txt → env-dev.ps1 注入）。
+- [x] **Ark 控制台激活豆包模型**：已激活（2026-12-06）。实际可用版本 `doubao-seed-character-251128`，验证脚本 `scripts/check-ark.ps1`。
+- [x] `git init` + 首提交：**已推送** https://gitee.com/winterFly/glimmer （`keys.local.txt` gitignore，密钥审计干净）。
+- [ ] 记忆条目**拆分粒度**观察：qwen 倾向把多事实压成 1 条 summary（关键词全但单条长）；金标集阶段调 extraction prompt。
+- [ ] care MVP 只走"下次打开可见"；实时推送（Android 前台服务/WebSocket）等 M4。
+- [ ] `memory_item.heat` 衰减定时任务（decay_daily 配置就位，逻辑未写——M2 收尾）。
 - [ ] 注册全链路 E2E：需能读 163 邮箱验证码；当前用 `tools/MkUser.java` 直插了一个已知密码用户 `smoke-winterfly@163.com`（密码见 keys.local.txt 的 SMOKE_PASSWORD，联调中，收尾后删除）。
 - [x] ~~安卓 401→refresh 重放~~（RefreshAuthenticator 已实现）
-- [ ] 安卓装到模拟器，用冒烟账号联调本地服务端（8080 dev 实例已在跑）。
+- [x] ~~安卓装到模拟器联调~~（三人格 APK 已装 emulator-5554）
 - [ ] M1 后半：会话列表 UI / 多会话切换、人设金标集（100 条）评测。
 
 ## 本地一键跑（dev）

@@ -21,3 +21,5 @@ glimmer:
   crypto:
     # 仅限本地调试的固定弱密钥；生产由环境变量注入真实密钥
     aes-key: ${GLIMMER_AES_KEY:ZGV2LW9ubHktMzItYnl0ZXMta2V5LWRvLW5vdC11c2U=}
+  care:
+    enabled: ${GLIMMER_CARE_ENABLED:true}   # dev 默认开，便于验证主动关怀

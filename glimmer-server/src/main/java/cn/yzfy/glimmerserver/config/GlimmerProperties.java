@@ -74,10 +74,22 @@ public class GlimmerProperties {
         private double similarityThreshold = 0.72;
         private double decayDaily = 0.995;
         private int embeddingDim = 1024;
+        /** 记忆管家：每 N 个用户轮次入队一次提炼 */
+        private int everyNTurns = 4;
+        /** 提炼窗口：取最近 M 条消息 */
+        private int windowMessages = 12;
+        /** 召回最低热度（时间衰减后） */
+        private double minHeat = 0.30;
     }
 
     @Data
     public static class Care {
+        /** 主动触发 Agent 总开关 */
+        private boolean enabled = false;
+        private int idleHours = 12;
+        private int activeDays = 7;
+        private int quietStartHour = 9;
+        private int quietEndHour = 23;
         private long scanIntervalSeconds = 60;
         private int maxPerDay = 2;
         private int cooldownAfterIgnores = 3;

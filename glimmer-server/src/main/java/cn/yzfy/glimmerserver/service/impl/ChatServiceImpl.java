@@ -12,6 +12,7 @@ import cn.yzfy.glimmerserver.infra.llm.LlmMessage;
 import cn.yzfy.glimmerserver.service.ChatService;
 import cn.yzfy.glimmerserver.service.ConversationService;
 import cn.yzfy.glimmerserver.service.ContentModerationService;
+import cn.yzfy.glimmerserver.service.MemoryExtractService;
 import cn.yzfy.glimmerserver.service.MemoryRecallService;
 import cn.yzfy.glimmerserver.service.PersonaService;
 import lombok.RequiredArgsConstructor;
@@ -34,6 +35,7 @@ public class ChatServiceImpl implements ChatService {
     private final ConversationService conversationService;
     private final PersonaService personaService;
     private final MemoryRecallService memoryRecallService;
+    private final MemoryExtractService memoryExtractService;
     private final ContentModerationService moderationService;
     private final LlmGateway llmGateway;
     private final GlimmerProperties props;
@@ -110,6 +112,9 @@ public class ChatServiceImpl implements ChatService {
         meta.put("promptTokens", pt.get());
         meta.put("completionTokens", ct.get());
         Message assistant = conversationService.appendAssistantMessage(conv, acc.toString(), meta, "text");
+
+        // 6) 记忆管家：够轮次就异步入队提炼（绝不阻塞 SSE done）
+        memoryExtractService.enqueueIfDue(userId, conv.getId());
 
         sink.done(new ChatStreamSink.DoneInfo(conv.getId(), assistant.getId(),
                 usedModel.get() != null ? usedModel.get() : props.getChat().getDefaultModel(),

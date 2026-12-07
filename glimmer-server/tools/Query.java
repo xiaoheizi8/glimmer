@@ -10,8 +10,12 @@ import java.sql.*;
 public class Query {
     public static void main(String[] args) throws Exception {
         String sql;
-        Path f = Path.of(args[3]);
-        if (Files.isRegularFile(f)) {
+        java.nio.file.Path f = null;
+        try {
+            f = Path.of(args[3]);   // SQL 串可能含非法路径字符（如 *），视为行内语句
+        } catch (java.nio.file.InvalidPathException ignored) {
+        }
+        if (f != null && Files.isRegularFile(f)) {
             StringBuilder sb = new StringBuilder();
             for (String line : Files.readAllLines(f, StandardCharsets.UTF_8)) {
                 if (line.trim().startsWith("--")) continue;
