@@ -201,6 +201,7 @@ PRD 剩余功能全部开发完（人设金标集评测按要求后置）。**�
 ## 决策记录（2026-12-07 追加）
 - **图片存储走服务器本地磁盘，一期不接 OSS**：dev `./data/uploads`，prod `/photo`（`GLIMMER_UPLOAD_DIR` 可覆盖；部署时 `mkdir -p /photo` 并授权运行用户）。命名 `/uploads/{userId}/{yyyyMM}/{uuid}.jpg`，回读 `/uploads/**`（WebMvcConfig 映射，随机文件名不可枚举；签名 URL 鉴权仍在 M4 清单）。顺手清掉了 prod yml 里遗留的 `spring.jpa` 配置块（项目无 JPA）。
 - 功能缺口盘点（用户问「还差哪些」）：P0 剩 **端侧 ASR**（现在语音是打字即说话，接 SpeechRecognizer 喂现有 say 协议即可）与 **TTS 预热压 ≤800ms**；P1/P2 剩 关怀实时推送、图片描述二次 embed、uploads 签名鉴权、金标集评测；上线前 部署收紧（HTTPS/域名/真密钥/删冒烟账号/改 PG 口令/账单单价）+ 录音权限 UI + 隐私政策 + 图标启动页 + CI/压测/告警。
+- **表情包回复（参考 crush-cupid，8d9acd6 / 6bc74da）**：不走它的 Spring AI `@Tool` 方案——闲聊路由的豆包角色模型无 function calling；改为**提示词标记协议**：模型写 `[[sticker:情绪词]]`，`StickerStreamFilter` 边流边查池替换真实 URL，模型全程接触不到链接。素材用 zhaoolee/ChineseBQB（jsdelivr CDN，构建期预生成 manifest：16 情绪×40 图；参考仓库自带 manifest 主题名双重编码乱码，弃用，自拉 GitHub trees API 生成）。**豆包 chitchat 链路实测 0/3 遵从协议，不注入表情规则**（表情包为 Qwen 主链路特性）。历史注入与 TTS 分句前 `StickerMarkers.sanitize` 清洗标记/裸 URL（吸收参考项目线上事故：未清洗时模型模仿裸 URL、TTS 念链接）。端侧 `ImageDecoder+AnimatedImageDrawable` 原生播 GIF，零新增依赖。本地扩展：`<upload.dir>/stickers/<情绪>/` 目录即插即优先于内置池。
 
 ## 待办 / 需你侧动作
 - [x] **Ark 控制台激活豆包模型**：已激活（2026-12-06）。实际可用版本 `doubao-seed-character-251128`，验证脚本 `scripts/check-ark.ps1`。
