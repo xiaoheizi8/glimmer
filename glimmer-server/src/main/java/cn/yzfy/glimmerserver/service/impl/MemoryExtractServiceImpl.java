@@ -106,7 +106,8 @@ public class MemoryExtractServiceImpl implements MemoryExtractService {
                 outboxMapper.markDone(task.getId());
                 done++;
             } catch (Exception e) {
-                String err = abbreviate(e.toString());
+                // 队列错误位不落原文：模型输出/对话片段可能含用户事实，只留异常类型
+                String err = e.getClass().getSimpleName() + ": " + e.getMessage().hashCode();
                 log.warn("memory extract failed id={}: {}", task.getId(), err);
                 outboxMapper.markRetry(task.getId(), 3, 5, err);
             }
@@ -143,8 +144,8 @@ public class MemoryExtractServiceImpl implements MemoryExtractService {
             facts = objectMapper.readValue(json, new TypeReference<List<Map<String, Object>>>() {
             });
         } catch (Exception parse) {
-            log.warn("extract output not JSON (model drift?): {}", abbreviate(json));
-            return;   // 视为空结果，不算失败
+            log.warn("extract output not JSON (model drift?), len={}", json == null ? 0 : json.length());
+            return;   // 视为空结果，不算失败；不落原文防记忆内容进日志
         }
 
         int stored = 0;
@@ -166,7 +167,8 @@ public class MemoryExtractServiceImpl implements MemoryExtractService {
             item.setUserId(userId);
             item.setModality("text");
             item.setSummaryEnc(cryptoService.encrypt(summary));
-            item.setKeywords(PgText.textArray(strList(fact.get("keywords"))));
+            // 实体关键词（人名/宠物名）密文化；明文列不再写入
+            item.setKeywordsEnc(cryptoService.encrypt(PgText.textArray(strList(fact.get("keywords")))));
             item.setTags(PgText.textArray(strList(fact.get("tags"))));
             item.setContentHash(hash);
             item.setEmbedding(PgText.vector(vec));
@@ -197,9 +199,5 @@ public class MemoryExtractServiceImpl implements MemoryExtractService {
         String t = s.replace("```json", "").replace("```", "").trim();
         int a = t.indexOf('['), b = t.lastIndexOf(']');
         return (a >= 0 && b > a) ? t.substring(a, b + 1) : "[]";
-    }
-
-    private static String abbreviate(String s) {
-        return s != null && s.length() > 200 ? s.substring(0, 200) : s;
     }
 }

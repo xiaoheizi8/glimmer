@@ -10,4 +10,7 @@ public interface CryptoService {
 
     /** 解密失败返回 null（兼容历史明文/损坏行），由调用方决定降级展示。 */
     String decrypt(byte[] cipher);
+
+    /** 当前主密钥指纹（sha256 hex 前 12 位），密文头部记账用，支持密钥轮换 */
+    String masterKeyId();
 }

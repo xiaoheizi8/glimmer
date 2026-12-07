@@ -94,8 +94,9 @@ CREATE TABLE IF NOT EXISTS memory_item (
     user_id           BIGINT      NOT NULL REFERENCES app_user (id),
     modality          VARCHAR(16) NOT NULL DEFAULT 'text',   -- text / image
     summary_enc       BYTEA       NOT NULL,                  -- 记忆正文密文
-    keywords          TEXT[]      NOT NULL DEFAULT '{}',     -- 明文实体关键词：记忆页搜索/过滤靠它，不解密全文
-    tags              TEXT[]      NOT NULL DEFAULT '{}',     -- 分类标签（人宠/作息/约定/喜好）
+    keywords          TEXT[]      NOT NULL DEFAULT '{}',     -- 旧版明文数组（已废弃，重加密后清空）
+    keywords_enc      BYTEA,                                 -- 关键词密文：LLM 提炼的人名/宠物名属个人事实
+    tags              TEXT[]      NOT NULL DEFAULT '{}',     -- 分类标签（人宠/作息/约定/喜好）——固定枚举，无个人信息
     content_hash      CHAR(64),                              -- 明文摘要 sha256，写入去重
     source_message_id BIGINT,
     attachment_key    VARCHAR(256),                          -- modality=image 时原图对象路径

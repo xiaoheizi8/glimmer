@@ -27,10 +27,14 @@ public class MemoryItem {
 
     private byte[] summaryEnc;
 
-    /** PG text[] 字面量，如 {"实习","压力"} */
+    /** @deprecated 明文实体词已废弃；保留列仅为兼容旧行，新行写 keywordsEnc */
+    @Deprecated
     private String keywords;
 
-    /** PG text[] 字面量 */
+    /** 关键词密文（AES-GCM kid||iv||ct）；数组字面量整串加密 */
+    private byte[] keywordsEnc;
+
+    /** PG text[] 字面量（固定枚举标签，无个人信息，保持明文供过滤） */
     private String tags;
 
     /** 明文摘要 sha256（hex），写入去重 */
