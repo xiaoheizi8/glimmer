@@ -118,6 +118,26 @@ P0 最后一块拼图，全栈打通并模拟器实测：
 - 账号 DashScope compatible-mode **没有 qwen-vl-plus/qwen-vl-max**（404 Model not exist），实测可用 `qwen3-vl-plus`。
 - AVD 丢失后用 480 字节的 config.ini 手建（system-images/android-36/google_apis/x86_64 + pixel_8）。
 
+## 幻觉把控 + SSE 泄露面（已上线，commit 0f59bc0）
+
+**防幻觉（陪伴产品编造"你说过…"比冷漠更伤信任）**
+- chat system prompt 尾部统一挂【事实纪律】addendum：了解范围=记忆条目+本次对话；用户没提的职业/关系/健康不得断言，好奇用问句；人格背景≠用户信息。
+- vision 加第 4 条：只描述确实可见内容，不得由图推断身份/所在地/职业/身体状况。实测（诱导问"你记得我做什么工作的吗"）→「你没说过呢。我只知道你最近在准备数据结构的考试。」——拒编造 + 只引用真实记忆 ✓
+- 提炼 prompt 新增规则 5：转述他人/fictional 讨论/假设句（"如果我养猫"）不提取，宁缺毋滥。
+- vision 请求在网关层钉死 qwen 端（`primary()` 短路）：starter 默认模型不吃图、豆包兜底会**静默丢图**——比报错更危险的幻觉源。
+
+**SSE/日志泄露面**
+- `memory_ref` 载荷从记忆原文数组 → `{"count":N}`：原文属服务端加密存储的敏感面，不经 SSE 明文下发（安卓徽标只需条数）。实测 UI「◈ 想起 2 件事」正常。
+- SSE `error` 事件：BizException 保留业务文案，未知异常一律固定话术（堆栈/内部信息只进服务端日志）；安卓侧协议解析错误文案不再携带 data 原文（此前「协议解析失败: […记忆原文…]」就是现成泄露）。
+- dev 环境 `mapper` 包日志降 WARN：MyBatis debug 的 `==> Parameters` 带对话明文/密文与记忆正文。run-hard.log 审计：SQL 参数行 0、用户事实关键词 0 ✓
+- care 日志去掉回复正文（debug 只留 msgId）。
+
+**记忆记账（顺带补的衰减误伤）**
+- `memory_item.last_used_at`（V5 迁移已执行）：召回命中即 touch；每日衰减豁免 24h 内被用过的记忆——热记忆不会被时间曲线误杀。
+
+**账号**
+- 真实邮箱注册 E2E 已由用户验证（spring_dev_ljw@163.com，凭据入 keys.local.txt REAL_*，不进库）。
+
 ## 待办 / 需你侧动作
 - [x] **Ark 控制台激活豆包模型**：已激活（2026-12-06）。实际可用版本 `doubao-seed-character-251128`，验证脚本 `scripts/check-ark.ps1`。
 - [x] `git init` + 首提交：**已推送** https://gitee.com/winterFly/glimmer （`keys.local.txt` gitignore，密钥审计干净）。
@@ -125,7 +145,7 @@ P0 最后一块拼图，全栈打通并模拟器实测：
 - [ ] care MVP 只走"下次打开可见"；实时推送（Android 前台服务/WebSocket）等 M4。
 - [x] ~~`memory_item.heat` 衰减定时任务~~（MemoryDecayJob 每日 04:30，e7f1dc7）
 - [ ] 图片理解 M2 增强：对视觉描述二次 embed 入记忆（现在图片内容不进长期记忆，只留 caption）；/uploads 签名 URL 鉴权（M4 与域名收紧一起做）。
-- [ ] 注册全链路 E2E：需能读 163 邮箱验证码；当前用 `tools/MkUser.java` 直插了一个已知密码用户 `smoke-winterfly@163.com`（密码见 keys.local.txt 的 SMOKE_PASSWORD，联调中，收尾后删除）。
+- [x] ~~注册全链路 E2E~~（用户 2026-12-07 用 spring_dev_ljw@163.com 真实收码验证通过；smoke 用户 uid=2 暂留作回归数据，上线前清理）。
 - [x] ~~安卓 401→refresh 重放~~（RefreshAuthenticator 已实现）
 - [x] ~~安卓装到模拟器联调~~（三人格 APK 已装 emulator-5554）
 - [ ] M1 后半：会话列表 UI / 多会话切换、人设金标集（100 条）评测。
