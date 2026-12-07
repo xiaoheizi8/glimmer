@@ -42,7 +42,7 @@ public class ChatServiceImpl implements ChatService {
     public void streamChat(Long userId, ChatSendDTO dto, ChatStreamSink sink) {
         long start = System.nanoTime();
         Conversation conv = conversationService.ensureConversation(
-                userId, dto.getConversationId(), dto.getContent(), "chat");
+                userId, dto.getConversationId(), dto.getContent(), "chat", dto.getPersonaCode());
 
         // 1) 用户消息落库（密文 + 幂等）
         Message userMsg = conversationService.appendUserMessage(

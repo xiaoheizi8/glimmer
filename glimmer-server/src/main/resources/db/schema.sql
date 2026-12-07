@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS app_user (
 
 CREATE TABLE IF NOT EXISTS user_setting (
     user_id              BIGINT PRIMARY KEY REFERENCES app_user (id),
-    persona_code         VARCHAR(32) NOT NULL DEFAULT 'guwen',
+    persona_code         VARCHAR(32) NOT NULL DEFAULT 'listener',
     push_token           TEXT,                            -- 厂商推送 token
     push_channel         VARCHAR(16),                     -- huawei/xiaomi/oppo/vivo/honor
     care_enabled         BOOLEAN     NOT NULL DEFAULT true,
@@ -52,15 +52,19 @@ CREATE TABLE IF NOT EXISTS persona (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS uq_persona_default ON persona (is_default) WHERE is_default;
 
-INSERT INTO persona (code, name, status, is_default)
-VALUES ('guwen', '顾文', 'official', true)
+-- 三个人格（用户选择面）；guwen 为历史单一人设，归档但保留行（旧会话 prompt 回落可读）
+INSERT INTO persona (code, name, tagline, status, is_default, sort) VALUES
+    ('listener', '温暖倾听者', '随时都在，你慢慢说', 'official', true, 1),
+    ('analyst', '理性分析师', '一起把乱麻拆开', 'official', false, 2),
+    ('healer', '治愈者', '伤口会被照顾好', 'official', false, 3),
+    ('guwen', '顾文', NULL, 'archived', false, 99)
 ON CONFLICT (code) DO NOTHING;
 
 -- ---------- 3. 会话与消息 ----------
 CREATE TABLE IF NOT EXISTS conversation (
     id              BIGSERIAL PRIMARY KEY,
     user_id         BIGINT      NOT NULL REFERENCES app_user (id),
-    persona_code    VARCHAR(32) NOT NULL DEFAULT 'guwen',
+    persona_code    VARCHAR(32) NOT NULL DEFAULT 'listener',
     channel         VARCHAR(16) NOT NULL DEFAULT 'chat',  -- chat / voice
     title           VARCHAR(128),
     message_count   INT         NOT NULL DEFAULT 0,       -- 反范式计数（列表页/统计免 COUNT）

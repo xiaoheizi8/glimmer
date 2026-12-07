@@ -23,7 +23,7 @@ public class GlimmerProperties {
 
     @Data
     public static class Persona {
-        private String defaultId = "guwen";
+        private String defaultId = "listener";
     }
 
     @Data

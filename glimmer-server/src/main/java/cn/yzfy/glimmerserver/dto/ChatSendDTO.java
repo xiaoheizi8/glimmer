@@ -16,4 +16,8 @@ public class ChatSendDTO {
     /** 端侧生成的幂等键（弱网重传） */
     @Size(max = 40)
     private String clientMsgId;
+
+    /** 人格 code（listener/analyst/healer）；仅新会话生效，空则用默认 */
+    @Size(max = 32)
+    private String personaCode;
 }

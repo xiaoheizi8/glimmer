@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -39,6 +40,13 @@ public class PersonaServiceImpl implements PersonaService {
     public String getDisplayName(String code) {
         Persona p = personaMapper.selectById(code);
         return p != null ? p.getName() : "顾文";
+    }
+
+    @Override
+    public List<Persona> listOfficial() {
+        return personaMapper.selectList(com.baomidou.mybatisplus.core.toolkit.Wrappers.<Persona>lambdaQuery()
+                .eq(Persona::getStatus, "official")
+                .orderByAsc(Persona::getSort));
     }
 
     private String loadBundled(String code) {

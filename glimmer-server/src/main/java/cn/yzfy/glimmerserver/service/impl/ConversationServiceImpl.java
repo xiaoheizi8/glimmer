@@ -36,13 +36,34 @@ public class ConversationServiceImpl implements ConversationService {
 
     @Override
     public Conversation ensureConversation(Long userId, Long conversationId, String firstText, String channel) {
+        return ensureConversation(userId, conversationId, firstText, channel, null);
+    }
+
+    @Override
+    public Conversation ensureConversation(Long userId, Long conversationId, String firstText,
+                                           String channel, String personaCode) {
         if (conversationId != null) {
             return requireOwned(userId, conversationId);
         }
+        String ch = channel == null ? "chat" : channel;
+        String persona = (personaCode == null || personaCode.isBlank())
+                ? props.getPersona().getDefaultId() : personaCode;
+        if ("chat".equals(ch)) {
+            // 一人格一活跃线程：复用该人格最近的会话
+            Conversation exist = conversationMapper.selectOne(Wrappers.<Conversation>lambdaQuery()
+                    .eq(Conversation::getUserId, userId)
+                    .eq(Conversation::getPersonaCode, persona)
+                    .eq(Conversation::getChannel, ch)
+                    .orderByDesc(Conversation::getLastMessageAt)
+                    .last("limit 1"));
+            if (exist != null) {
+                return exist;
+            }
+        }
         Conversation c = new Conversation();
         c.setUserId(userId);
-        c.setPersonaCode(props.getPersona().getDefaultId());
-        c.setChannel(channel == null ? "chat" : channel);
+        c.setPersonaCode(persona);
+        c.setChannel(ch);
         c.setTitle(firstText.length() > 16 ? firstText.substring(0, 16) : firstText);
         c.setMessageCount(0);
         c.setLastMessageAt(OffsetDateTime.now());

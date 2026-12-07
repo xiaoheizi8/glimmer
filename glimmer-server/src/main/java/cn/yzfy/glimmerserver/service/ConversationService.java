@@ -16,6 +16,13 @@ public interface ConversationService {
     /** id 为空则新建会话（title 取首条消息截断）；非空校验属主。 */
     Conversation ensureConversation(Long userId, Long conversationId, String firstText, String channel);
 
+    /**
+     * 同上；conversationId 为空且 personaCode 非空时，优先复用该人格最近的 chat 会话
+     * （一人格一活跃线程），没有才新建。personaCode 空走默认人格。
+     */
+    Conversation ensureConversation(Long userId, Long conversationId, String firstText,
+                                    String channel, String personaCode);
+
     /** 用户消息落库；clientMsgId 重复时幂等返回已存行。 */
     Message appendUserMessage(Conversation conv, String content, String clientMsgId, String kind);
 
