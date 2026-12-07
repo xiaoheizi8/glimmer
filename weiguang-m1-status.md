@@ -148,6 +148,15 @@ P0 最后一块拼图，全栈打通并模拟器实测：
 
 回归验证：同步 API 42/42 无 null、记忆召回命中「布丁」正常、memory_ref 只发 count、UI 历史渲染正常。
 
+## RAG 知识库 + 流程编排（已上线，commit 5bac0ea）
+
+引入两个正规军框架（版本矩阵实测对齐：SAA 2.1.0.1 ↔ Spring AI 2.1.0；agentscope 2.0.5）：
+
+- **知识库（agentscope simple RAG）**：`SimpleKnowledge + InMemoryStore`，3 个领域文件（情绪疏导/危机转介/陪伴分寸）切成 33 块；embedding 走 `SpringAiEmbeddingAdapter` 复用现有 text-embedding-v3，**排除了 agentscope 自带的 dashscope/ollama/openai/qdrant 等重 SDK**（2C4G 只留模型层）。聊天与关怀双链路注入，注入带【陪伴知识】纪律（方法≠用户事实）；加载在 ApplicationReady 后台线程，embedding 挂了自动降级不拖主链路。
+- **实测效果**：失眠→先共情再开放式探因（不再上来给建议）；危机信号→"我很担心你/想听你说"接住不回避；知识缺失时行为不劣化。
+- **主动消息（Spring AI Alibaba Graph 编排）**：care 管线从过程式重构为 StateGraph：`gate(日限/忽略冷却) → recall(记忆+RAG关怀知识) → generate → critic(去引号/限长/空拦) → persist`，skip 走 `logskip` 统一记账。实测：`来啦，最近数据结构考试和姐姐要来住的事，都还顺吗？我在。`——知识注入替代了原来写死的提示词尾巴，且**记忆全部真实**（考试/姐姐都是提炼出来的事实）。
+- **顺带修复**：care_task.result 列 VARCHAR(24) 装不下新观测值（`suppressed:daily_cap`）导致整条 skip 记账静默失败——列加宽 48，远端已 ALTER，schema.sql 同步。
+
 ## 待办 / 需你侧动作
 - [x] **Ark 控制台激活豆包模型**：已激活（2026-12-06）。实际可用版本 `doubao-seed-character-251128`，验证脚本 `scripts/check-ark.ps1`。
 - [x] `git init` + 首提交：**已推送** https://gitee.com/winterFly/glimmer （`keys.local.txt` gitignore，密钥审计干净）。
