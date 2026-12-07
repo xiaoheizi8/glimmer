@@ -39,7 +39,7 @@ public class PersonaServiceImpl implements PersonaService {
     @Override
     public String getDisplayName(String code) {
         Persona p = personaMapper.selectById(code);
-        return p != null ? p.getName() : "顾文";
+        return p != null ? p.getName() : "微光";
     }
 
     @Override

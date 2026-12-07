@@ -3,7 +3,8 @@
 > 更新：2026-12-07 10:50 ｜ 本轮目标：三人格 + 三 Agent 协作架构（核心对话/记忆管家/主动触发）
 
 ## 三人格（已上线）
-- `listener 温暖倾听者`（默认）/ `analyst 理性分析师` / `healer 治愈者`；`guwen` 归档保留（历史回落）。
+- **真名定版**：`知晚`(listener，默认) / `予澈`(analyst) / `雨停`(healer)；`guwen` 显示名改「微光·旧版」归档（顾文退役，V4 已打线上）。
+- 名字三处一致：persona 表 name（UI/API）→ 人设 md 首行身份句（模型自我认同，实测问"你叫什么"三答全对）→ 安卓离线兜底常量。
 - 服务端：`GET /api/personas`（PersonaVO 目录）、`ChatSendDTO.personaCode`、**一人格一活跃会话**（ensureConversation 按 persona 复用）、V3 迁移已打线上（含 app_user 缺列漂移修复）。
 - 安卓：顶部人格 chips（暖描边选中态）+ tagline + 空态欢迎；离线兜底静态三人格。APK 已装模拟器。
 - 人设 prompt 各自独立（persona/{code}.md），统一红线：**无 ◈ 记忆条目时绝不虚构"上次我们聊过"**（实测抓到 analyst 编造记忆，修复复测干净）。

@@ -35,7 +35,7 @@ CREATE TABLE IF NOT EXISTS user_setting (
     updated_at           TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- ---------- 2. 角色（P0 单行「顾文」，P1 多角色直接复用） ----------
+-- ---------- 2. 角色（P0 历史单行人设，P1 三人格：知晚/予澈/雨停） ----------
 CREATE TABLE IF NOT EXISTS persona (
     code       VARCHAR(32) PRIMARY KEY,
     name       VARCHAR(64) NOT NULL,
@@ -52,12 +52,12 @@ CREATE TABLE IF NOT EXISTS persona (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS uq_persona_default ON persona (is_default) WHERE is_default;
 
--- 三个人格（用户选择面）；guwen 为历史单一人设，归档但保留行（旧会话 prompt 回落可读）
+-- 三个人格（用户选择面，均有真名：知晚/予澈/雨停）；guwen 为历史单一人设，归档保留行（旧会话 prompt 回落可读）
 INSERT INTO persona (code, name, tagline, status, is_default, sort) VALUES
-    ('listener', '温暖倾听者', '随时都在，你慢慢说', 'official', true, 1),
-    ('analyst', '理性分析师', '一起把乱麻拆开', 'official', false, 2),
-    ('healer', '治愈者', '伤口会被照顾好', 'official', false, 3),
-    ('guwen', '顾文', NULL, 'archived', false, 99)
+    ('listener', '知晚', '随时都在，你慢慢说', 'official', true, 1),
+    ('analyst', '予澈', '一起把乱麻拆开', 'official', false, 2),
+    ('healer', '雨停', '伤口会被照顾好', 'official', false, 3),
+    ('guwen', '微光·旧版', NULL, 'archived', false, 99)
 ON CONFLICT (code) DO NOTHING;
 
 -- ---------- 3. 会话与消息 ----------
@@ -101,7 +101,7 @@ CREATE TABLE IF NOT EXISTS memory_item (
     attachment_key    VARCHAR(256),                          -- modality=image 时原图对象路径
     embedding         vector(1024),                          -- 维度= glimmer.memory.embedding-dim
     heat              NUMERIC(6,4) NOT NULL DEFAULT 1.0,     -- 时间衰减分（定时任务乘 decay_daily）
-    pinned            BOOLEAN      NOT NULL DEFAULT false,   -- 用户置顶的“关于顾文/关于我”条目
+    pinned            BOOLEAN      NOT NULL DEFAULT false,   -- 用户置顶的“关于人格/关于我”条目
     occurred_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
     created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at        TIMESTAMPTZ NOT NULL DEFAULT now()
