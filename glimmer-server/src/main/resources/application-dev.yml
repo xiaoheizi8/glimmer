@@ -1,4 +1,4 @@
-# 本地开发：共享 PG 服务器上的独立数据库 glimmer；启动时幂等执行 db/schema.sql（表在 public）
+# 本地开发：PG 连接全部走环境变量（真实值只存在于 gitignore 的 keys.local.txt，由 scripts/env-dev.ps1 注入）
 spring:
   datasource:
     url: jdbc:postgresql://${PG_HOST:127.0.0.1}/${PG_DB:glimmer}?connectTimeout=15&socketTimeout=120&tcpKeepAlive=true&stringtype=unspecified

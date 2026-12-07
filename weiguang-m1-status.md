@@ -71,7 +71,7 @@ controller/ Auth,Chat(SSE),Conversation,User
 - **配置脱敏**：`application-dev.yml` 的 PG/163 明文口令改为空默认值 + `keys.local.txt`（gitignore）承接 + `env-dev.ps1` 注入，为推送公开仓库扫清障碍。
 
 ### 数据库（线上 glimmer 库已应用）
-- V2 迁移：`app_user` 加 `email`(unique 部分索引)、`password_hash`；`device_id` 改可空。幂等，已在 127.0.0.1 执行成功（PG 16.2 + pgvector）。
+- V2 迁移：`app_user` 加 `email`(unique 部分索引)、`password_hash`；`device_id` 改可空。幂等，已在目标 PG 实例执行成功（PG 16.2 + pgvector）。
 - 同步落 `schema.sql`（新建库一致）。
 
 ## 安卓本轮改动
